@@ -1,0 +1,6 @@
+.DS_Store
+mobile/ios/build/
+mobile/ios/MultiversModal/www/
+mobile/ios/MultiversModal.xcodeproj/xcuserdata/
+mobile/ios/MultiversModal.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcresult

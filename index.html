@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4f7ff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>Multivers Modal — L'Aventura dels Mons Possibles</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Fons espacial animat -->
+  <div class="cosmic-bg" aria-hidden="true">
+    <div class="nebula nebula-1"></div>
+    <div class="nebula nebula-2"></div>
+    <div class="nebula nebula-3"></div>
+  </div>
+
+  <!-- Barra superior de navegació i progrés -->
+  <header class="topbar">
+    <div class="brand" id="brand-home" role="button" tabindex="0">
+      <div class="brand-portal-icon">🌀</div>
+      <div>
+        <span class="brand-title">Multivers Modal</span>
+        <span class="brand-sub">Acadèmia de Mons Possibles</span>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" aria-label="Seccions principals">
+      <button class="nav-btn active" data-tab="home">🏠 Base</button>
+      <button class="nav-btn" data-tab="adventure">🗺️ Aventura</button>
+      <button class="nav-btn" data-tab="lab">🧪 Laboratori</button>
+      <button class="nav-btn" data-tab="arena">🎮 Reptes</button>
+      <button class="nav-btn" data-tab="grimoire">📖 Grimori</button>
+    </nav>
+
+    <div class="player-hud">
+      <div class="rank-pill" id="hud-rank" title="El teu rang d'explorador">
+        <span id="hud-rank-icon">🌱</span>
+        <span id="hud-rank-title">Cadet des de Zero</span>
+      </div>
+      <div class="xp-pill" title="Energia Quàntica (XP)">
+        <span>⚡</span>
+        <span id="hud-xp">0</span>
+        <span class="xp-unit">XP</span>
+      </div>
+      <button class="icon-btn text-size-btn" id="btn-text-size" title="Canvia la mida de la lletra">Aa</button>
+      <button class="icon-btn" id="btn-sound" title="Activa o silencia els efectes de so">🔊</button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- ==================== SECCIÓ 1: BASE (HOME) ==================== -->
+    <section id="tab-home" class="tab-panel active">
+      <div class="hero-card">
+        <div class="hero-content">
+          <div class="hero-tag">🌱 Curs-Joc Didàctic · Exemples Quotidians des de Zero!</div>
+          <h1>Aprèn Lògica Modal obrint les <span class="gradient-text">Portes del Possible</span>!</h1>
+          <p class="hero-lead">
+            Res d'exemples estranys! Aprendràs des de zero amb situacions de cada dia (<strong>🌧️ si plou, ☂️ si agafes el paraigua o 🎉 si fem festa</strong>) fins a dominar què pot passar (<strong>◇ Possible</strong>) i què passarà segur (<strong>□ Necessari</strong>)!
+          </p>
+          <div class="hero-actions">
+            <button class="btn btn-primary btn-lg" id="btn-start-adventure">🌱 Comença des de Zero (Missió 0)</button>
+            <button class="btn btn-secondary btn-lg" id="btn-open-lab">🧪 Obre el Laboratori</button>
+          </div>
+
+          <div class="krip-welcome-strip">
+            <img src="assets/img/krip-mascot.jpg" alt="Krip, el gat guia" class="krip-avatar-sm" />
+            <div class="krip-bubble-mini">
+              <strong>Krip diu:</strong> «Cada targeta és una situació que pot passar i cada fletxa és una porta oberta. Comença per la Missió 0!»
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-visual">
+          <div class="hero-banner-frame">
+            <img src="assets/img/doors-scenarios.jpg" alt="Portes cap a diferents escenaris possibles" class="hero-img" />
+            <div class="floating-chip chip-dia">◇ Pot passar</div>
+            <div class="floating-chip chip-box">□ Segur al 100%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mapa ràpid de les 9 missions -->
+      <div class="section-header-row">
+        <h2>🗺️ Ruta d'Aprenentatge Pas a Pas (Des de Zero!)</h2>
+        <span class="progress-counter" id="home-missions-progress">0 / 9 completades</span>
+      </div>
+      <div class="missions-grid" id="home-missions-grid"></div>
+
+      <!-- Vitrina de medalles desbloquejables -->
+      <div class="section-header-row">
+        <h2>🏅 Vitrina de Medalles Quàntiques</h2>
+        <span class="progress-counter" id="home-badges-progress">0 / 7 aconseguides</span>
+      </div>
+      <div class="badges-grid" id="home-badges-grid"></div>
+    </section>
+
+    <!-- ==================== SECCIÓ 2: AVENTURA (MISSIONS) ==================== -->
+    <section id="tab-adventure" class="tab-panel">
+      <div class="mission-selector-bar" id="mission-stepper"></div>
+
+      <div class="adventure-layout">
+        <!-- Columna esquerra: Història, Krip i teoria visual -->
+        <div class="card story-card">
+          <div class="story-banner-wrap">
+            <img id="mission-img" src="assets/img/doors-scenarios.jpg" alt="Il·lustració de la missió" class="story-banner-img" />
+            <span class="mission-xp-tag" id="mission-xp-tag">+80 XP</span>
+          </div>
+
+          <div class="mission-heading">
+            <span class="mission-icon-lg" id="mission-icon">🪐</span>
+            <div>
+              <h2 id="mission-title">Títol de la Missió</h2>
+              <p class="mission-sub" id="mission-subtitle">Subtítol</p>
+            </div>
+          </div>
+
+          <div class="krip-dialog">
+            <img src="assets/img/krip-mascot.jpg" alt="Krip" class="krip-avatar" />
+            <div class="speech-bubble" id="mission-krip-quote"></div>
+          </div>
+
+          <div class="story-body" id="mission-story-html"></div>
+        </div>
+
+        <!-- Columna dreta: Tauler interactiu del repte -->
+        <div class="card workspace-card">
+          <div class="goal-banner">
+            <div class="goal-label">🎯 QUÈ HAS DE FER EN AQUEST EXERCICI?</div>
+            <p id="mission-goal-text"></p>
+            <div class="live-checklist" id="mission-checklist"></div>
+            <div class="plain-catalan-strip" id="mission-catalan-strip"></div>
+          </div>
+
+          <div class="toolbar-row">
+            <div class="tool-group" id="mission-tools">
+              <button class="tool-btn active" data-mtool="interact" title="Mou targetes i clica interruptors">👆 Interactua</button>
+              <button class="tool-btn" data-mtool="portal" id="btn-mtool-portal" title="Toca un escenari d'origen i un de destí per obrir o tancar un camí">🔗 Camí</button>
+            </div>
+            <div class="tool-group">
+              <button class="tool-btn accent-scan" id="btn-mission-scan" title="Analitza per què es compleix o falla la fórmula">⚡ Explica'm per què</button>
+              <button class="tool-btn" id="btn-mission-hint">💡 Pista</button>
+              <button class="tool-btn" id="btn-mission-reset">↺ Reinicia</button>
+            </div>
+          </div>
+
+          <div class="graph-stage" id="mission-graph-container"></div>
+
+          <!-- Comandaments ràpids d'un sol toc (ideal per a mòbil i principiants!) -->
+          <div class="quick-controls-panel" id="mission-quick-controls"></div>
+
+          <div class="legend-strip">
+            <span><strong>Significat:</strong></span>
+            <span>🌧️ <code>p</code> = Plou</span>
+            <span>☂️ <code>q</code> = Paraigua</span>
+            <span>🎉 <code>r</code> = Festa</span>
+            <span class="legend-tip">🟢 ✓ = Compleix · 🔴 ✗ = Falla</span>
+          </div>
+
+          <div class="trace-box" id="mission-trace-box">
+            <div class="trace-title" id="mission-trace-title">Fórmula activa: <code id="mission-formula-chip"></code></div>
+            <div class="trace-body" id="mission-trace-body">Completa els passos de dalt i prem <strong>✅ Comprova la Resposta!</strong></div>
+          </div>
+
+          <div class="mission-footer-actions">
+            <button class="btn btn-success btn-lg" id="btn-check-mission">✅ Comprova la Resposta!</button>
+            <button class="btn btn-primary btn-lg hidden" id="btn-next-mission">Següent Missió →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECCIÓ 3: LABORATORI DEL MULTIVERS ==================== -->
+    <section id="tab-lab" class="tab-panel">
+      <div class="lab-layout">
+        <!-- Panell principal del graf -->
+        <div class="card lab-main-card">
+          <div class="formula-bar-wrap">
+            <div class="formula-input-group">
+              <span class="formula-prefix">🔍 Fórmula:</span>
+              <input
+                type="text"
+                id="lab-formula-input"
+                class="formula-input"
+                value="◇p ∧ ¬□p"
+                placeholder="Ex: □(p → ◇q)"
+                aria-label="Fórmula de lògica modal"
+              />
+              <button class="btn btn-scan" id="btn-lab-scan">⚡ Llança el Raig Lògic!</button>
+            </div>
+            <div class="symbol-keypad" id="lab-keypad" aria-label="Teclat de símbols modals">
+              <button class="sym-btn sym-modal" data-insert="□" title="Necessitat (Quadrat)">□</button>
+              <button class="sym-btn sym-modal" data-insert="◇" title="Possibilitat (Diamant)">◇</button>
+              <button class="sym-btn" data-insert="¬" title="Negació (NO)">¬</button>
+              <button class="sym-btn" data-insert=" ∧ " title="Conjunció (I)">∧</button>
+              <button class="sym-btn" data-insert=" ∨ " title="Disjunció (O)">∨</button>
+              <button class="sym-btn" data-insert=" → " title="Implicació (Si... aleshores)">→</button>
+              <button class="sym-btn" data-insert=" ↔ " title="Equivalència">↔</button>
+              <button class="sym-btn" data-insert="(">(</button>
+              <button class="sym-btn" data-insert=")">)</button>
+              <button class="sym-btn sym-prop" data-insert="p">🌧️ p</button>
+              <button class="sym-btn sym-prop" data-insert="q">☂️ q</button>
+              <button class="sym-btn sym-prop" data-insert="r">🎉 r</button>
+            </div>
+            <div id="lab-formula-error" class="formula-error hidden"></div>
+            <div id="lab-catalan-translation" class="plain-catalan-strip"></div>
+          </div>
+
+          <div class="toolbar-row">
+            <div class="tool-group">
+              <button class="tool-btn active" data-ltool="interact">👆 Mou / Edita</button>
+              <button class="tool-btn" data-ltool="portal">🔗 Connecta Camí</button>
+              <button class="tool-btn" data-ltool="delete">🗑️ Esborra</button>
+              <button class="tool-btn accent-add" id="btn-lab-add-world">+ Nou Escenari</button>
+            </div>
+            <div class="tool-group">
+              <select id="lab-preset-select" class="preset-select" aria-label="Models predefinits">
+                <option value="">✨ Carrega un Exemple...</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="graph-stage lab-stage" id="lab-graph-container"></div>
+
+          <div class="trace-box" id="lab-trace-box">
+            <div class="trace-title" id="lab-trace-title">Analitzador d'Escenaris</div>
+            <div class="trace-body" id="lab-trace-body">Selecciona qualsevol targeta d'escenari per veure per què la fórmula hi és certa o falsa!</div>
+            <div class="subformula-steps" id="lab-subformula-steps"></div>
+          </div>
+        </div>
+
+        <!-- Panell lateral: Lleis físiques dels portals i Sistemes Modals -->
+        <div class="card lab-side-card">
+          <h3>⚙️ Lleis Físiques dels Portals</h3>
+          <p class="side-help">Comprova quines propietats compleix el teu multivers o prem <strong>Activa</strong> per obrir els portals que falten automàticament!</p>
+
+          <div class="frame-props-list" id="lab-frame-props"></div>
+
+          <div class="systems-detected-box">
+            <div class="sys-label">🌌 Sistemes Modals Actius:</div>
+            <div class="systems-chips" id="lab-systems-chips"></div>
+          </div>
+
+          <div class="quick-formulas-box">
+            <h4>🧪 Fórmules Famoses per Provar</h4>
+            <div class="quick-formula-list">
+              <button class="qf-btn" data-formula="◇p ↔ ¬□¬p"><code>◇p ↔ ¬□¬p</code> <span>Dualitat modal</span></button>
+              <button class="qf-btn" data-formula="□(p → q) → (□p → □q)"><code>□(p→q) → (□p→□q)</code> <span>Axioma K (sempre cert!)</span></button>
+              <button class="qf-btn" data-formula="□p → p"><code>□p → p</code> <span>Axioma T (Reflexiu)</span></button>
+              <button class="qf-btn" data-formula="□p → ◇p"><code>□p → ◇p</code> <span>Axioma D (Serial)</span></button>
+              <button class="qf-btn" data-formula="p → □◇p"><code>p → □◇p</code> <span>Axioma B (Simètric)</span></button>
+              <button class="qf-btn" data-formula="□p → □□p"><code>□p → □□p</code> <span>Axioma 4 (Transitiu)</span></button>
+              <button class="qf-btn" data-formula="◇p → □◇p"><code>◇p → □◇p</code> <span>Axioma 5 (Euclidià)</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECCIÓ 4: ARENA DE REPTES ==================== -->
+    <section id="tab-arena" class="tab-panel">
+      <div class="arena-mode-switcher">
+        <button class="arena-tab-btn active" data-amode="builder">🏗️ Constructor de Mons</button>
+        <button class="arena-tab-btn" data-amode="quiz">⚡ Quiz Quàntic Arcade</button>
+      </div>
+
+      <!-- Sub-mode A: Constructor de Mons -->
+      <div id="arena-builder" class="arena-subpanel active">
+        <div class="builder-picker" id="builder-level-Bar"></div>
+
+        <div class="card builder-card">
+          <div class="builder-header">
+            <div>
+              <span class="diff-chip" id="builder-diff">Fàcil</span>
+              <h2 id="builder-title">Repte</h2>
+              <p id="builder-desc"></p>
+            </div>
+            <div class="target-formula-display">
+              <span>Objectiu a <strong id="builder-target-world">w₁</strong>:</span>
+              <code id="builder-formula">◇p</code>
+            </div>
+          </div>
+
+          <div class="toolbar-row">
+            <div class="tool-group">
+              <button class="tool-btn active" data-btool="interact">👆 Interruptors / Mou</button>
+              <button class="tool-btn" data-btool="portal">🔗 Connecta / Tanca Portal</button>
+            </div>
+            <div class="tool-group">
+              <button class="tool-btn accent-scan" id="btn-builder-scan">⚡ Escaneja w₁</button>
+              <button class="tool-btn" id="btn-builder-reset">↺ Reinicia Nivell</button>
+            </div>
+          </div>
+
+          <div class="graph-stage" id="builder-graph-container"></div>
+          <div class="quick-controls-panel" id="builder-quick-controls"></div>
+
+          <div class="builder-feedback-row">
+            <div class="trace-box compact" id="builder-feedback">
+              Modifica les proposicions o els portals i prem <strong>Verifica el Multivers!</strong>
+            </div>
+            <button class="btn btn-success btn-lg" id="btn-builder-verify">🚀 Verifica el Multivers!</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sub-mode B: Quiz Quàntic Arcade -->
+      <div id="arena-quiz" class="arena-subpanel">
+        <div class="card quiz-card">
+          <!-- Pantalla inicial del Quiz -->
+          <div id="quiz-lobby" class="quiz-lobby">
+            <img src="assets/img/krip-mascot.jpg" alt="Krip" class="krip-avatar-lg" />
+            <h2>⚡ Contra-Rellotge Quàntic!</h2>
+            <p> posa a prova els teus reflexos modals! Encadena respostes correctes per multiplicar els punts d'energia amb el combo 🔥.</p>
+            <div class="highscore-banner">🏆 Millor puntuació: <strong id="quiz-best-score">0</strong> pts</div>
+            <div class="hero-actions centered">
+              <button class="btn btn-primary btn-lg" id="btn-start-timed-quiz">⏱️ Mode Arcade (60s)</button>
+              <button class="btn btn-secondary btn-lg" id="btn-start-zen-quiz">🧘 Mode Zen (Sense rellotge)</button>
+            </div>
+          </div>
+
+          <!-- Pantalla activa del Quiz -->
+          <div id="quiz-play" class="quiz-play hidden">
+            <div class="quiz-hud">
+              <div class="quiz-stat">⏱️ <span id="quiz-timer">60s</span></div>
+              <div class="quiz-stat combo-stat" id="quiz-combo">🔥 Combo x1</div>
+              <div class="quiz-stat">⭐ Punts: <strong id="quiz-score">0</strong></div>
+              <button class="tool-btn" id="btn-quit-quiz">✕ Surt</button>
+            </div>
+            <div class="timer-bar-track"><div class="timer-bar-fill" id="quiz-timer-bar"></div></div>
+
+            <div class="quiz-question-box">
+              <span class="q-counter" id="quiz-q-counter">Pregunta 1</span>
+              <h3 id="quiz-question-text"></h3>
+            </div>
+
+            <div class="quiz-options-grid" id="quiz-options"></div>
+
+            <div id="quiz-explain-box" class="quiz-explain hidden"></div>
+            <button id="btn-quiz-next" class="btn btn-primary btn-lg hidden">Següent Pregunta →</button>
+          </div>
+
+          <!-- Pantalla de resultats -->
+          <div id="quiz-gameover" class="quiz-lobby hidden">
+            <div class="trophy-anim">🏆</div>
+            <h2 id="quiz-end-title">Temps esgotat!</h2>
+            <p class="final-score-line">Puntuació final: <strong id="quiz-final-score">0</strong> pts · Encerts: <strong id="quiz-final-hits">0</strong></p>
+            <div class="hero-actions centered">
+              <button class="btn btn-primary btn-lg" id="btn-replay-quiz">🔄 Torna a Jugar</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SECCIÓ 5: GRIMORI MODAL (GUIA VISUAL) ==================== -->
+    <section id="tab-grimoire" class="tab-panel">
+      <div class="grimoire-hero card">
+        <img src="assets/img/modal-gadgets.jpg" alt="Artefactes de possibilitat i necessitat" class="grimoire-banner-img" />
+        <div>
+          <h2>📖 El Grimori del Multivers (Guia des de Zero)</h2>
+          <p>Comença provant els interruptors bàsics si ets nou en lògica, i consulta totes les equivalències, sistemes de portals i sabors de la lògica modal!</p>
+        </div>
+      </div>
+
+      <!-- Mini-Simulador interactiu "Lògica des de Zero" -->
+      <div class="card zero-sim-card">
+        <div class="zero-sim-header">
+          <div>
+            <span class="hero-tag">🌱 Simulador Interactiu · Nivell 0</span>
+            <h3>🎛️ Provador d'Interruptors Quotidians (Pluja i Paraigua!)</h3>
+            <p>Toca els dos botons per canviar si <strong>🌧️ plou (p)</strong> i si <strong>☂️ portes paraigua (q)</strong>, i mira com es comporta cada símbol lògic!</p>
+          </div>
+          <div class="zero-switches">
+            <button class="zero-switch-btn on" id="zsw-p">🌧️ p (Plou): <strong>CERT (✓)</strong></button>
+            <button class="zero-switch-btn off" id="zsw-q">☂️ q (Paraigua): <strong>FALS (✗)</strong></button>
+          </div>
+        </div>
+        <div class="zero-results-grid" id="zero-results-grid"></div>
+      </div>
+
+      <div class="grimoire-grid">
+        <div class="card grim-card">
+          <h3>💎 vs 🛡️ Els Dos Superpoders</h3>
+          <div class="op-compare">
+            <div class="op-tile cyan">
+              <div class="op-big">◇p</div>
+              <strong>Possibilitat ("Diamant")</strong>
+              <p>Cert a <code>w</code> si <strong>almenys un</strong> món accessible des de <code>w</code> té <code>p</code>.</p>
+            </div>
+            <div class="op-tile gold">
+              <div class="op-big">□p</div>
+              <strong>Necessitat ("Quadrat")</strong>
+              <p>Cert a <code>w</code> si <strong>tots</strong> els mons accessibles des de <code>w</code> tenen <code>p</code>.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card grim-card">
+          <h3>🪞 Encanteris Mirall (Dualitat)</h3>
+          <ul class="duality-list">
+            <li><code>◇p  ↔  ¬□¬p</code> <span>Possible = No és necessari que NO</span></li>
+            <li><code>□p  ↔  ¬◇¬p</code> <span>Necessari = No és possible que NO</span></li>
+            <li><code>¬◇p ↔  □¬p</code> <span>Impossible = Necessàriament NO</span></li>
+            <li><code>¬□p ↔  ◇¬p</code> <span>No necessari = Possiblement NO</span></li>
+          </ul>
+        </div>
+
+        <div class="card grim-card span-2">
+          <h3>⚙️ Mapa dels Sistemes de Kripke</h3>
+          <div class="table-wrap">
+            <table class="grim-table">
+              <thead>
+                <tr>
+                  <th>Sistema</th>
+                  <th>Axioma Clau</th>
+                  <th>Llei Física dels Portals (Relació R)</th>
+                  <th>Intuïció</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong>K</strong></td>
+                  <td><code>□(p→q) → (□p→□q)</code></td>
+                  <td>Cap restricció (qualsevol graf!)</td>
+                  <td>El multivers salvatge base de Saul Kripke.</td>
+                </tr>
+                <tr>
+                  <td><strong>D</strong></td>
+                  <td><code>□p → ◇p</code></td>
+                  <td><strong>Serial:</strong> de cada món surt ≥1 portal</td>
+                  <td>Ideal per a ètica i normes: allò obligatori és permès.</td>
+                </tr>
+                <tr>
+                  <td><strong>T</strong></td>
+                  <td><code>□p → p</code></td>
+                  <td><strong>Reflexiva:</strong> cada món té bucle a si mateix</td>
+                  <td>Si és necessari o sabut, ha de ser veritat al món real!</td>
+                </tr>
+                <tr>
+                  <td><strong>B</strong></td>
+                  <td><code>p → □◇p</code></td>
+                  <td>Reflexiva + <strong>Simètrica</strong> (anada i tornada)</td>
+                  <td>Portals bumerang bidireccionals.</td>
+                </tr>
+                <tr>
+                  <td><strong>S4</strong></td>
+                  <td><code>□p → □□p</code></td>
+                  <td>Reflexiva + <strong>Transitiva</strong> (dreceres)</td>
+                  <td>Si saps una cosa, saps que la saps!</td>
+                </tr>
+                <tr>
+                  <td><strong>S5</strong></td>
+                  <td><code>◇p → □◇p</code></td>
+                  <td><strong>Equivalència</strong> (tots amb tots en cada clúster)</td>
+                  <td>Allò possible ja és necessàriament possible arreu.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card grim-card span-2 flavors-card">
+          <img src="assets/img/detectives-portals.jpg" alt="Detectius de l'espai i portals temporals" class="flavors-img" />
+          <div>
+            <h3>🎭 Els 4 Sabors de la Lògica Modal</h3>
+            <div class="flavors-mini-grid">
+              <div class="flavor-item">
+                <strong>🌌 Alètica (Veritat i Física)</strong>
+                <p><code>□p</code>: Necessari · <code>◇p</code>: Possible. S'usa en filosofia i metafísica dels mons possibles.</p>
+              </div>
+              <div class="flavor-item">
+                <strong>🕵️ Epistèmica (IA i Detectius)</strong>
+                <p><code>Kₐp</code>: L'agent <em>a</em> sap <code>p</code> · <code>Mₐp</code>: Veu compatible <code>p</code>. Clau en jocs de deducció i multiagents!</p>
+              </div>
+              <div class="flavor-item">
+                <strong>⚖️ Deòntica (Lleis i Videojocs)</strong>
+                <p><code>Op</code>: Obligatori · <code>Pp</code>: Permès · <code>Fp</code>: Prohibit (<code>□¬p</code>). Modela regles i contractes digitals.</p>
+              </div>
+              <div class="flavor-item">
+                <strong>⏳ Temporal (Programari i Temps)</strong>
+                <p><code>Gp</code>: Sempre en el futur · <code>Fp</code>: Algun dia. S'usa a la NASA i xips per verificar que un sistema mai no es penja!</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Notificació emergent (Toast) per medalles i pujades de nivell -->
+  <div id="achievement-toast" class="achievement-toast hidden" role="status" aria-live="polite">
+    <div class="toast-icon" id="toast-icon">🏅</div>
+    <div>
+      <div class="toast-label" id="toast-label">MEDALLA DESBLOQUEJADA!</div>
+      <div class="toast-title" id="toast-title">Primer Salt</div>
+    </div>
+  </div>
+
+  <script src="js/bundle.js"></script>
+</body>
+</html>
