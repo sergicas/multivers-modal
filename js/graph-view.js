@@ -693,6 +693,11 @@ export class MultiverseGraph {
 
   togglePortal(fromId, toId) {
     const idx = this.model.edges.findIndex(e => e.from === fromId && e.to === toId);
+    if (idx >= 0 && this.model.edges[idx].locked) {
+      sfx.playError();
+      this.render();
+      return;
+    }
     if (idx >= 0) {
       this.model.edges.splice(idx, 1);
       sfx.playPortal(false);

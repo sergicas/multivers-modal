@@ -18,6 +18,7 @@ import {
   MISSIONS,
   BUILDER_CHALLENGES,
   QUIZ_BANK,
+  QUIZ_ROUND_SIZE,
   LAB_PRESETS
 } from './missions-data.js';
 import { sfx, launchConfetti } from './sound.js';
@@ -37,6 +38,7 @@ function loadState() {
         completedMissions: parsed.completedMissions || [],
         completedBuilders: parsed.completedBuilders || [],
         badges: parsed.badges || [],
+        rewardedQuestions: parsed.rewardedQuestions || [],
         bestQuizScore: parsed.bestQuizScore || 0
       };
     }
@@ -46,6 +48,7 @@ function loadState() {
     completedMissions: [],
     completedBuilders: [],
     badges: [],
+    rewardedQuestions: [],
     bestQuizScore: 0
   };
 }
@@ -413,13 +416,15 @@ function renderQuickControls(containerEl, graphInstance, { allowToggleProps, all
         if (a.id === b.id && worlds.length > 2 && !graphInstance.model.edges.some(e => e.from === a.id && e.to === b.id)) {
           continue;
         }
-        const exists = graphInstance.model.edges.some(e => e.from === a.id && e.to === b.id);
+        const edge = graphInstance.model.edges.find(e => e.from === a.id && e.to === b.id);
+        const exists = Boolean(edge);
+        const locked = Boolean(edge?.locked);
         const cleanName = (nm) => nm.replace(/\s*\(w[₀-₉0-9]+\)/, '');
         const shortA = cleanName(a.name);
         const shortB = cleanName(b.name);
         const label = a.id === b.id ? `${shortA} ↺` : `${shortA} → ${shortB}`;
-        html += `<button class="qc-portal-btn ${exists ? 'is-on' : 'is-off'}" data-qc-from="${a.id}" data-qc-to="${b.id}">
-          ${exists ? '✅' : '➕'} ${label}
+        html += `<button class="qc-portal-btn ${exists ? 'is-on' : 'is-off'}" data-qc-from="${a.id}" data-qc-to="${b.id}"${locked ? ' disabled title="Aquest camí és fix en aquesta missió"' : ''}>
+          ${locked ? '🔒' : exists ? '✅' : '➕'} ${label}
         </button>`;
       }
     }
@@ -450,14 +455,7 @@ function renderQuickControls(containerEl, graphInstance, { allowToggleProps, all
 
 function refreshMissionTruth() {
   const m = MISSIONS[currentMissionIdx];
-  let truthMap;
-  if (typeof m.customTruthMap === 'function') {
-    truthMap = m.customTruthMap(missionGraph.model, evalFormulaStr);
-  } else {
-    const ast = parseFormula(m.formulaFocus);
-    truthMap = evaluateAllWorlds(ast, missionGraph.model);
-  }
-  missionGraph.setTruthMap(truthMap);
+  missionGraph.setTruthMap(evaluateAllWorlds(parseFormula(m.formulaFocus), missionGraph.model));
 
   // Actualitza la llista de passos en viu (✅ / ⬜)
   const checklistEl = document.getElementById('mission-checklist');
@@ -867,6 +865,16 @@ function shuffle(arr) {
   return copy;
 }
 
+// Barreja les opcions d'una pregunta i recalcula quina és la correcta
+function shuffleOptions(item) {
+  const order = shuffle(item.options.map((_, idx) => idx));
+  return {
+    ...item,
+    options: order.map(idx => item.options[idx]),
+    correct: order.indexOf(item.correct)
+  };
+}
+
 function startQuiz(timed) {
   sfx.playClick();
   clearInterval(quizState.timerId);
@@ -874,7 +882,7 @@ function startQuiz(timed) {
     timed,
     timeLeft: 60,
     timerId: null,
-    deck: shuffle(QUIZ_BANK),
+    deck: shuffle(QUIZ_BANK).slice(0, QUIZ_ROUND_SIZE).map(shuffleOptions),
     qIdx: 0,
     score: 0,
     combo: 0,
@@ -957,7 +965,11 @@ function handleQuizAnswer(chosenIdx) {
     const mult = Math.min(4, 1 + Math.floor((quizState.combo - 1) / 2));
     const gained = 25 * mult;
     quizState.score += gained;
-    awardXP(15);
+    // Cada pregunta dona XP només la primera vegada que s'encerta
+    if (!state.rewardedQuestions.includes(item.id)) {
+      state.rewardedQuestions.push(item.id);
+      awardXP(15);
+    }
 
     if (quizState.combo >= 5) {
       unlockBadge('speedster');
@@ -991,7 +1003,7 @@ function finishQuiz() {
   document.getElementById('quiz-end-title').textContent =
     quizState.qIdx >= quizState.deck.length ? '🎉 Has completat totes les preguntes!' : '⏱️ Temps esgotat!';
   document.getElementById('quiz-final-score').textContent = quizState.score;
-  document.getElementById('quiz-final-hits').textContent = `${quizState.hits} / ${QUIZ_BANK.length}`;
+  document.getElementById('quiz-final-hits').textContent = `${quizState.hits} / ${quizState.deck.length}`;
 }
 
 function stopQuizToLobby() {

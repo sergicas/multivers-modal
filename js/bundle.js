@@ -797,8 +797,6 @@ function enforceFrameProperty(model, prop) {
 // ===== js/graph-view.js =====
 // Visor interactiu de Targetes d'Escenaris Possibles (Semàntica de Kripke clara i visual)
 
-
-
 const CARD_THEMES = [
   { header: '#4f46e5', border: '#6366f1' },
   { header: '#0891b2', border: '#06b6d4' },
@@ -1490,6 +1488,11 @@ class MultiverseGraph {
 
   togglePortal(fromId, toId) {
     const idx = this.model.edges.findIndex(e => e.from === fromId && e.to === toId);
+    if (idx >= 0 && this.model.edges[idx].locked) {
+      sfx.playError();
+      this.render();
+      return;
+    }
     if (idx >= 0) {
       this.model.edges.splice(idx, 1);
       sfx.playPortal(false);
@@ -1692,12 +1695,6 @@ const MISSIONS = [
     goalText: 'Ara mateix tant al Dilluns com al Dimarts plou sense paraigua (promesa trencada ✗)! Arregla\'ls de les dues maneres:',
     formulaFocus: 'p → q',
     targetWorlds: ['w1', 'w2'],
-    customTruthMap(model, evalFormula) {
-      return {
-        w1: evalFormula('p ∧ (p → q)', model, 'w1'),
-        w2: evalFormula('¬p ∧ (p → q)', model, 'w2')
-      };
-    },
     activeProps: ['p', 'q'],
     allowEditPortals: false,
     allowToggleProps: true,
@@ -1721,6 +1718,7 @@ const MISSIONS = [
       if (ok1 && ok2) {
         return { ok: true, msg: 'Brillant! 👏 Dilluns plou i portes paraigua (promesa complerta), i Dimarts fa sol (promesa intacta). Ja tens tota la base per entrar a la Lògica Modal!' };
       }
+      if (!evalFormula('p', model, 'w1')) return { ok: false, msg: 'Si 📅 Dilluns no plou, la promesa tampoc no es trenca (✓)! Però aquí volem el cas de pluja: torna a posar 🌧️ Plou: SÍ i agafa el paraigua (☂️ SÍ).' };
       if (!ok1) return { ok: false, msg: 'Revisa 📅 Dilluns: volem que hi plogui (🌧️ SÍ) i portis el paraigua (☂️ SÍ)!' };
       return { ok: false, msg: 'Revisa 📅 Dimarts: posa-hi sol (🌧️ Plou: NO)!' };
     }
@@ -1758,15 +1756,19 @@ const MISSIONS = [
     },
     getSteps(model) {
       const hasArrow = model.edges.some(e => e.from === 'w1' && e.to === 'w2');
+      const w1Rain = Boolean(model.worlds.find(w => w.id === 'w1')?.props?.p);
       const w2Rain = Boolean(model.worlds.find(w => w.id === 'w2')?.props?.p);
       return [
         { label: '1. Obre el camí d\'Ara cap a Tarda A (toca el botó ràpid "➕ 🏠 → 🚪" de sota o usa 🔗 Camí)', done: hasArrow },
-        { label: '2. Mantingues "🌧️ Plou: SÍ" a l\'escenari 🚪 Tarda A', done: w2Rain }
+        { label: '2. Mantingues "🌧️ Plou: SÍ" a l\'escenari 🚪 Tarda A', done: w2Rain },
+        { label: '3. Mantingues "🌧️ Plou: NO" a 🏠 Ara (ara no plou, però podria ploure!)', done: !w1Rain }
       ];
     },
     hint: 'A la caixa de "🎛️ Comandaments Ràpids" de sota el dibuix, toca el botó amb punts "+ 🏠 → 🚪" per obrir la fletxa d\'Ara cap a Tarda A!',
     checkWin(model, evalFormula) {
-      if (evalFormula('◇p', model, 'w1')) {
+      const hasArrow = model.edges.some(e => e.from === 'w1' && e.to === 'w2');
+      if (evalFormula('p', model, 'w1')) return { ok: false, msg: 'A 🏠 Ara (w₁) hi has posat pluja! Torna-hi a posar 🌧️ Plou: NO: volem veure que pot ploure després encara que ara no plogui.' };
+      if (hasArrow && evalFormula('p', model, 'w2')) {
         return { ok: true, msg: 'Porta oberta! 🚪 Tot i que ARA fa sol (☀️), com que hi ha un camí possible cap a una tarda amb pluja (🌧️), ja és veritat que "És possible que plogui" (◇p)!' };
       }
       return { ok: false, msg: 'Connecta la fletxa que va de 🏠 Ara (w₁) cap a 🚪 Tarda A (w₂) i assegura\'t que a Tarda A hi plogui!' };
@@ -1986,18 +1988,21 @@ const MISSIONS = [
     subtitle: 'Lògica del Coneixement ( saber vs sospitar ), Normes i Temps',
     icon: '🕵️',
     xp: 150,
-    badgeUnlock: 'portal_master',
     image: 'assets/img/detectives-portals.jpg',
-    kripQuote: 'Última missió! En intel·ligència artificial i misteris, □ vol dir "HO SAP SEGUR" i ◇ vol dir "SOSPITA QUE ÉS POSSIBLE"!',
+    kripQuote: 'Última missió! En intel·ligència artificial i misteris, □ vol dir "HO SAP SEGUR" i ◇ vol dir "NO HO POT DESCARTAR"!',
     storyHtml: `
       <p>Canviant què representen les fletxes, <code>□</code> i <code>◇</code> serveixen per a molt més:</p>
       <ul class="story-list">
-        <li>🕵️ <strong>Coneixement (Epistèmica):</strong> Les fletxes apunten als escenaris que un detectiu veu compatibles amb les seves pistes. <strong><code>□r</code></strong> = <em>"SAP del cert que hi ha festa"</em>; <strong><code>◇r</code></strong> = <em>"Veu possible que hi hagi festa"</em>.</li>
+        <li>🕵️ <strong>Coneixement (Epistèmica):</strong> Les fletxes apunten als escenaris que un detectiu veu compatibles amb les seves pistes. <strong><code>□r</code></strong> = <em>"SAP del cert que hi ha festa"</em>; <strong><code>◇r</code></strong> = <em>"No pot descartar que hi hagi festa"</em>.</li>
         <li>⚖️ <strong>Normes (Deòntica):</strong> <code>□</code> = <em>Obligatori</em> · <code>◇</code> = <em>Permès</em>.</li>
         <li>⏳ <strong>Temps (Temporal):</strong> <code>□</code> = <em>Sempre en el futur</em> · <code>◇</code> = <em>Algun dia</em>.</li>
       </ul>
+      <div class="rule-box cyan-box">
+        <strong>Per què 🏠 Realitat té un bucle fix 🔒?</strong><br>
+        Només es pot <strong>saber</strong> una cosa que és certa! Les pistes de l'Astra són bones, així que la realitat sempre és un dels escenaris que no pot descartar. És la regla <code>□r → r</code> de la missió anterior (Sistema T).
+      </div>
     `,
-    goalText: 'Els amics preparen una 🎉 Festa sorpresa per a l\'Astra! A la Realitat (w₁) SÍ que hi ha festa (r), però configura les dues hipòtesis que l\'Astra té al cap (w₂ i w₃) perquè ho vegi POSSIBLE (◇r) sense saber-ho encara del cert (¬□r):',
+    goalText: 'Els amics preparen una 🎉 Festa sorpresa per a l\'Astra! A la Realitat (w₁) SÍ que hi ha festa (r), però configura les dues hipòtesis que l\'Astra té al cap (w₂ i w₃) perquè NO ho pugui descartar (◇r) però encara no ho sàpiga del cert (¬□r):',
     formulaFocus: 'r ∧ ◇r ∧ ¬□r',
     targetWorlds: ['w1'],
     activeProps: ['r'],
@@ -2010,6 +2015,7 @@ const MISSIONS = [
         { id: 'w3', name: '💭 Hipòtesi B (w₃)', x: 480, y: 280, skin: 1, props: { p: false, q: false, r: true } }
       ],
       edges: [
+        { from: 'w1', to: 'w1', locked: true },
         { from: 'w1', to: 'w2' },
         { from: 'w1', to: 'w3' }
       ]
@@ -2017,18 +2023,17 @@ const MISSIONS = [
     getSteps(model, evalFormula) {
       return [
         { label: '1. A 🏠 Realitat (w₁), activa la festa sorpresa (🎉 Festa = SÍ)', done: evalFormula('r', model, 'w1') },
-        { label: '2. En una hipòtesi de l\'Astra hi ha 🎉 Festa = SÍ (◇r: ella sospita alguna cosa!)', done: evalFormula('◇r', model, 'w1') },
-        { label: '3. En l\'altra hipòtesi hi ha 🎉 Festa = NO (¬□r: encara és sorpresa, no ho sap segur!)', done: evalFormula('¬□r', model, 'w1') }
+        { label: '2. Algun escenari que l\'Astra veu possible té 🎉 Festa = SÍ (◇r: no pot descartar la festa!)', done: evalFormula('◇r', model, 'w1') },
+        { label: '3. Hi ha festa, però en una hipòtesi de l\'Astra hi ha 🎉 Festa = NO (¬□r: encara és sorpresa, no ho sap segur!)', done: evalFormula('r ∧ ¬□r', model, 'w1') }
       ];
     },
     hint: '1) Posa 🎉 Festa: SÍ a 🏠 Realitat. 2) Posa 🎉 Festa: NO a 💭 Hipòtesi B (deixant SÍ a Hipòtesi A)!',
     checkWin(model, evalFormula) {
       if (evalFormula('r ∧ ◇r ∧ ¬□r', model, 'w1')) {
-        return { ok: true, msg: 'SORPRESA MANTINGUDA I CURS COMPLETAT! 🎓🎉 En realitat hi ha festa (r), l\'Astra s\'olora que potser sí (◇r), però com que encara veu possible que sigui un dia normal, no ho sap del cert (¬□r)!' };
+        return { ok: true, msg: 'SORPRESA MANTINGUDA I CURS COMPLETAT! 🎓🎉 En realitat hi ha festa (r), l\'Astra no la pot descartar (◇r), però com que encara veu possible que sigui un dia normal, no ho sap del cert (¬□r)!' };
       }
       if (!evalFormula('r', model, 'w1')) return { ok: false, msg: 'Activa 🎉 Festa: SÍ a 🏠 Realitat (w₁)!' };
-      if (!evalFormula('◇r', model, 'w1')) return { ok: false, msg: 'Cal que almenys una hipòtesi tingui 🎉 Festa: SÍ!' };
-      return { ok: false, msg: 'Si totes dues hipòtesis tenen festa, l\'Astra ja ho sap segur (□r)! Posa 🎉 Festa: NO en una de les dues hipòtesis.' };
+      return { ok: false, msg: 'Hi ha festa a tots els escenaris que l\'Astra veu possibles, així que ja ho sap segur (□r)! Deixa-li una fletxa cap a una hipòtesi amb 🎉 Festa: NO.' };
     }
   }
 ];
@@ -2135,116 +2140,370 @@ const BUILDER_CHALLENGES = [
   }
 ];
 
+// La resposta correcta és sempre la primera (correct: 0): les opcions es barregen en començar cada partida.
+// Mantén les opcions de llargada semblant, perquè la correcta no es delati.
+const QUIZ_ROUND_SIZE = 10;
+
 const QUIZ_BANK = [
   {
-    q: '(Des de zero) Si p = "Plou" és FALS i q = "Portes paraigua" és CERT, quin valor té p ∧ q ("plou I portes paraigua")?',
+    id: 'q01',
+    q: 'Si p = "Plou" és FALS i q = "Portes paraigua" és CERT, què val p ∧ q?',
     options: [
-      'FALS, perquè el connector ∧ (I) exigeix que totes dues coses passin alhora.',
-      'CERT, perquè n\'hi ha prou amb portar el paraigua.',
-      'CERT, perquè dues coses s\'anul·len.',
-      'No es pot saber.'
+      'FALS: ∧ demana que totes dues siguin certes.',
+      'CERT: n\'hi ha prou que una de les dues sigui certa.',
+      'CERT: el paraigua compta per totes dues.',
+      'No es pot saber amb aquestes dades.'
     ],
     correct: 0,
-    explain: 'Molt bé! El connector ∧ (I) demana que totes dues siguin certes alhora. Com que no plou, p ∧ q és FALS!'
+    explain: 'El connector ∧ (I) demana que totes dues siguin certes alhora. Com que no plou, p ∧ q és FALS.'
   },
   {
-    q: '(Des de zero) Quan es trenca la promesa lògica p → q ("Si plou, agafo el paraigua")?',
+    id: 'q02',
+    q: 'Si p i q són certs tots dos, què val p ∨ q?',
     options: [
-      'Quan fa sol i no portes paraigua.',
-      'NOMÉS quan SÍ que plou (p cert), però NO agafes el paraigua (q fals)!',
-      'Sempre que portes paraigua.',
-      'Quan fa sol i portes paraigua per si de cas.'
-    ],
-    correct: 1,
-    explain: 'Exacte! La promesa "Si plou, agafo el paraigua" només s\'incompleix quan plou i surts sense paraigua.'
-  },
-  {
-    q: 'Què significa la fórmula ◇p ("És possible que plogui") des de la situació actual w₁?',
-    options: [
-      'Que en ALMENYS UN escenari possible connectat des de w₁, hi plou.',
-      'Que plou segur a tots els escenaris.',
-      'Que ara mateix a w₁ ja està plovent segur.',
-      'Que no hi ha cap escenari possible.'
+      'CERT: almenys una és certa.',
+      'FALS: només en pot ser certa una.',
+      'FALS: la O demana que siguin diferents.',
+      'No es pot saber amb aquestes dades.'
     ],
     correct: 0,
-    explain: 'Exacte! El Diamant ◇p només necessita almenys una porta possible des d\'aquí on plogui.'
+    explain: 'En lògica, ∨ (O) vol dir "almenys una". Si ho són totes dues, també es compleix.'
   },
   {
-    q: 'Quina frase vol dir exactament el mateix que ◇p ("És possible que plogui")?',
+    id: 'q03',
+    q: 'Si p és CERT, què val ¬¬p?',
     options: [
-      '□¬p ("Segur que no plou")',
-      '¬□¬p ("NO és segur que NO plogui")',
-      '¬□p ("No és segur que plogui")',
-      '□p ∧ p'
-    ],
-    correct: 1,
-    explain: 'Dualitat modal! Dir "És possible que plogui" (◇p) equival exactament a "No és segur que no plogui" (¬□¬p)!'
-  },
-  {
-    q: 'Si d\'un escenari final w₁ NO surt cap fletxa cap a enlloc, què valen □p i ◇p a w₁?',
-    options: [
-      '□p és FALS i ◇p és CERT',
-      'Tots dos són FALSOS',
-      '□p és CERT (veritat vàcua) i ◇p és FALS',
-      'Tots dos són CERTS'
-    ],
-    correct: 2,
-    explain: 'Sense camins sortints, no hi ha cap escenari on p falli (així que □p és vacuament CERT), però tampoc hi ha cap escenari on passi p (així que ◇p és FALS).'
-  },
-  {
-    q: 'Quina regla de les fletxes garanteix que □p → p ("Si és necessari, ja passa ara mateix") sigui SEMPRE cert?',
-    options: [
-      'Reflexivitat (cada situació té un bucle cap a si mateixa, perquè la realitat actual també compta!)',
-      'Simetria (camins d\'anada i tornada)',
-      'Transitivitat (dreceres entre 3 escenaris)',
-      'Cap regla, ja és cert sempre'
+      'CERT: dues negacions es desfan.',
+      'FALS: hi ha un signe de negació.',
+      'FALS: dues negacions neguen més fort.',
+      'Depèn de quines fletxes hi hagi.'
     ],
     correct: 0,
-    explain: 'Si la situació actual s\'inclou entre els escenaris possibles (bucle reflexiu), aleshores si passa a tots (□p), també passa ara mateix (p)!'
+    explain: 'La primera negació el fa fals i la segona el torna a fer cert.'
   },
   {
-    q: 'Com s\'escriu "És IMPOSSIBLE que avui es faci la festa (r)"?',
+    id: 'q04',
+    q: 'Quan es trenca la promesa p → q ("Si plou, agafo el paraigua")?',
     options: [
+      'Quan plou i no agafes el paraigua.',
+      'Quan no plou i no agafes el paraigua.',
+      'Quan plou i sí que agafes el paraigua.',
+      'Quan no plou i agafes el paraigua igualment.'
+    ],
+    correct: 0,
+    explain: 'p → q només és falsa quan p és cert i q és fals: plou i surts sense paraigua.'
+  },
+  {
+    id: 'q05',
+    q: 'Avui no plou i no portes paraigua. Què val p → q ("Si plou, agafo el paraigua")?',
+    options: [
+      'CERT: la promesa no s\'ha trencat.',
+      'FALS: no has agafat el paraigua.',
+      'FALS: la promesa demanava que plogués.',
+      'No té cap valor fins que plogui.'
+    ],
+    correct: 0,
+    explain: 'La promesa només parlava dels dies de pluja. Si no plou, no la pots trencar.'
+  },
+  {
+    id: 'q06',
+    q: 'Quan és cert p ↔ q?',
+    options: [
+      'Quan p i q tenen el mateix valor.',
+      'Només quan p i q són certs tots dos.',
+      'Quan almenys un dels dos és cert.',
+      'Quan p i q tenen valors diferents.'
+    ],
+    correct: 0,
+    explain: '↔ (si i només si) és cert quan tots dos són certs i també quan tots dos són falsos.'
+  },
+  {
+    id: 'q07',
+    q: 'Què vol dir ◇p ("És possible que plogui") a w₁?',
+    options: [
+      'Plou en almenys un escenari on arriba una fletxa de w₁.',
+      'Plou a tots els escenaris on arriba una fletxa de w₁.',
+      'Ara mateix ja plou a w₁.',
+      'Plou en algun escenari del dibuix, estigui connectat o no.'
+    ],
+    correct: 0,
+    explain: 'El diamant ◇ només necessita un escenari amb pluja, però hi ha d\'arribar una fletxa des de w₁.'
+  },
+  {
+    id: 'q08',
+    q: 'D\'Ara surten fletxes cap a Tarda A (plou) i Tarda B (no plou). Què valen ◇p i □p a Ara?',
+    options: [
+      '◇p és CERT i □p és FALS.',
+      '◇p és FALS i □p és CERT.',
+      'Tots dos són CERTS.',
+      'Tots dos són FALSOS.'
+    ],
+    correct: 0,
+    explain: 'Pot ploure gràcies a Tarda A (◇p), però no és segur, perquè a Tarda B no plou (□p falla).'
+  },
+  {
+    id: 'q09',
+    q: 'Ara no plou. Només surten fletxes cap a A i B, i a totes dues plou. Què val □p a Ara?',
+    options: [
+      'CERT: plou a tots els connectats.',
+      'FALS: ara mateix no està plovent.',
+      'FALS: caldria que plogués a tot el dibuix.',
+      'No es pot saber sense conèixer q.'
+    ],
+    correct: 0,
+    explain: '□p només mira els escenaris on arriben les fletxes. Si Ara no té bucle, el temps que hi fa no compta.'
+  },
+  {
+    id: 'q10',
+    q: 'A w₁ plou, i l\'única fletxa que en surt va a w₂, on no plou. Què val ◇p a w₁?',
+    options: [
+      'FALS: a w₂ no hi plou.',
+      'CERT: a w₁ ja està plovent.',
+      'CERT: a la vida real pot ploure sempre.',
+      'No es pot saber sense més fletxes.'
+    ],
+    correct: 0,
+    explain: '◇p mira on van les fletxes. L\'única va a w₂, on no plou. Amb un bucle a w₁ seria cert!'
+  },
+  {
+    id: 'q11',
+    q: 'L\'única fletxa va de w₂ cap a w₁, i a w₂ plou. Què val ◇p a w₁?',
+    options: [
+      'FALS: de w₁ no surt cap fletxa.',
+      'CERT: w₁ i w₂ estan connectats.',
+      'CERT: a w₂ hi plou i amb això n\'hi ha prou.',
+      'Depèn del temps que faci a w₁.'
+    ],
+    correct: 0,
+    explain: 'Les fletxes tenen sentit! De w₁ no es pot anar enlloc, així que ◇p hi és fals.'
+  },
+  {
+    id: 'q12',
+    q: 'De w₁ no surt cap fletxa. Què valen □p i ◇p a w₁?',
+    options: [
+      '□p és CERT i ◇p és FALS.',
+      '□p és FALS i ◇p és CERT.',
+      'Tots dos són CERTS.',
+      'Tots dos són FALSOS.'
+    ],
+    correct: 0,
+    explain: 'Cap escenari desmenteix □p (veritat vàcua), però tampoc n\'hi ha cap que faci cert ◇p.'
+  },
+  {
+    id: 'q13',
+    q: 'De w₁ no surt cap fletxa. Què val □(p ∧ ¬p) a w₁?',
+    options: [
+      'CERT: cap escenari ho desmenteix.',
+      'FALS: p ∧ ¬p és una contradicció.',
+      'FALS: sense camins res no és segur.',
+      'Depèn de si p és cert a w₁.'
+    ],
+    correct: 0,
+    explain: 'Sense fletxes, qualsevol □ és cert, fins i tot el d\'una contradicció. És la veritat vàcua portada a l\'extrem.'
+  },
+  {
+    id: 'q14',
+    q: 'Quina fórmula vol dir el mateix que ◇p?',
+    options: [
+      '¬□¬p',
+      '□¬p',
+      '¬□p',
+      '¬◇¬p'
+    ],
+    correct: 0,
+    explain: '"És possible que plogui" equival a "No és segur que no plogui" (¬□¬p).'
+  },
+  {
+    id: 'q15',
+    q: 'Quina fórmula vol dir el mateix que □p?',
+    options: [
+      '¬◇¬p',
+      '¬◇p',
+      '◇¬¬p',
+      '¬□¬p'
+    ],
+    correct: 0,
+    explain: '"És segur que plourà" equival a "No és possible que no plogui" (¬◇¬p).'
+  },
+  {
+    id: 'q16',
+    q: 'Quina fórmula vol dir el mateix que ¬□p ("No és segur que plogui")?',
+    options: [
+      '◇¬p',
+      '□¬p',
+      '¬◇p',
+      '◇p'
+    ],
+    correct: 0,
+    explain: 'Si no és segur que plogui, hi ha algun escenari possible on no plou (◇¬p).'
+  },
+  {
+    id: 'q17',
+    q: 'Com s\'escriu "És impossible que hi hagi festa"?',
+    options: [
+      '¬◇r',
       '◇¬r',
       '¬□r',
-      '¬◇r (o equivalentment □¬r: "segur que NO hi ha festa")',
       '□r → ¬r'
     ],
-    correct: 2,
-    explain: '"Impossible r" és "NO és possible r" (¬◇r), que equival a "En tots els escenaris possibles, NO hi ha festa" (□¬r)!'
+    correct: 0,
+    explain: '"Impossible" és "no possible" (¬◇r), que equival a "segur que no" (□¬r).'
   },
   {
-    q: 'En lògica de les Normes (Deòntica), on □ vol dir "Obligatori", per què □p → p NO sempre es compleix?',
+    id: 'q18',
+    q: 'Quina fórmula diu "Pots triar una ruta des d\'on la festa ja és segura"?',
     options: [
-      'Perquè les normes no existeixen.',
-      'Perquè que una norma sigui obligatòria no vol dir que a la vida real tothom la compleixi sempre!',
-      'Perquè res no està permès.',
-      'Sí que es compleix sempre.'
-    ],
-    correct: 1,
-    explain: 'Molt ben pensat! És obligatori no passar el semàfor en vermell, però al món real a vegades algú s\'ho salta! En canvi, sí que val □p → ◇p (si és obligatori, està permès).'
-  },
-  {
-    q: 'Si des d\'Ara hi ha dos escenaris possibles: Tarda A (plou) i Tarda B (fa sol), què valen ◇p i □p des d\'Ara?',
-    options: [
-      '◇p = CERT (pot ploure), □p = FALS (no és segur al 100%)',
-      '◇p = FALS, □p = CERT',
-      'Tots dos són CERTS',
-      'Tots dos són FALSOS'
+      '◇□r',
+      '□◇r',
+      '□□r',
+      '◇◇r'
     ],
     correct: 0,
-    explain: 'Pot ploure gràcies a la Tarda A (◇p = CERT), però no és segur perquè a la Tarda B fa sol (□p = FALS)!'
+    explain: 'Primer una ruta possible (◇) i, des d\'allà, festa a tots els escenaris (□r). En canvi, □◇r diu que totes les rutes deixen la festa oberta.'
   },
   {
-    q: 'En lògica Temporal (on les fletxes apunten al futur), què vol dir □◇r?',
+    id: 'q19',
+    q: 'Quina propietat de les fletxes garanteix que □p → p sempre sigui cert?',
     options: [
-      'Que la festa només va passar una vegada.',
-      'Que mai no hi haurà festa.',
-      'Passi el que passi en el futur, sempre tornarà a haver-hi algun dia de festa més endavant!',
-      'Que el temps s\'atura.'
+      'Reflexiva: cada escenari té un bucle.',
+      'Simètrica: cada camí té el de tornada.',
+      'Transitiva: si a→b i b→c, també a→c.',
+      'Serial: de cada escenari surt algun camí.'
     ],
-    correct: 2,
-    explain: 'Exacte! Vagis al moment futur que vagis (□), sempre hi haurà un moment posterior on passarà r (◇r).'
+    correct: 0,
+    explain: 'Amb un bucle, l\'escenari actual és un dels que mira □. Si p passa a tots, també passa aquí.'
+  },
+  {
+    id: 'q20',
+    q: 'Quina propietat de les fletxes cal perquè □p → ◇p sempre sigui cert?',
+    options: [
+      'Serial: de cada escenari surt algun camí.',
+      'Simètrica: cada camí té el de tornada.',
+      'Transitiva: si a→b i b→c, també a→c.',
+      'Cap: ja és cert amb qualsevol dibuix.'
+    ],
+    correct: 0,
+    explain: '□p → ◇p només falla als escenaris sense sortida. Si sempre surt algun camí, no pot fallar.'
+  },
+  {
+    id: 'q21',
+    q: 'Quina propietat de les fletxes garanteix que □p → □□p sempre sigui cert?',
+    options: [
+      'Transitiva: si a→b i b→c, també a→c.',
+      'Reflexiva: cada escenari té un bucle.',
+      'Simètrica: cada camí té el de tornada.',
+      'Serial: de cada escenari surt algun camí.'
+    ],
+    correct: 0,
+    explain: 'Amb transitivitat, tot el que veus en dos passos ja ho veies en un.'
+  },
+  {
+    id: 'q22',
+    q: 'Quina propietat de les fletxes garanteix que p → □◇p sempre sigui cert?',
+    options: [
+      'Simètrica: cada camí té el de tornada.',
+      'Reflexiva: cada escenari té un bucle.',
+      'Transitiva: si a→b i b→c, també a→c.',
+      'Serial: de cada escenari surt algun camí.'
+    ],
+    correct: 0,
+    explain: 'Vagis on vagis, sempre pots tornar a l\'escenari de sortida, on p és cert.'
+  },
+  {
+    id: 'q23',
+    q: 'Com són les fletxes en el sistema S5?',
+    options: [
+      'Reflexives, simètriques i transitives.',
+      'Reflexives i simètriques, però mai transitives.',
+      'Serials, sense cap altra condició.',
+      'De qualsevol manera: no hi ha cap condició.'
+    ],
+    correct: 0,
+    explain: 'Les tres juntes formen una relació d\'equivalència: grups d\'escenaris on tots es veuen entre ells.'
+  },
+  {
+    id: 'q24',
+    q: 'Què és un contramodel d\'una fórmula?',
+    options: [
+      'Un model on la fórmula falla.',
+      'Un model que no té cap fletxa.',
+      'Un model on la fórmula és certa arreu.',
+      'Una prova que la fórmula és sempre certa.'
+    ],
+    correct: 0,
+    explain: 'N\'hi ha prou amb un sol model on falli per demostrar que la fórmula no és sempre certa.'
+  },
+  {
+    id: 'q25',
+    q: '□r vol dir "l\'Astra sap que hi ha festa". Què vol dir ¬□r ∧ ¬□¬r?',
+    options: [
+      'No sap si hi ha festa o no.',
+      'Sap del cert que no hi ha festa.',
+      'Sap que hi ha festa, però no ho diu.',
+      'Creu que la festa és impossible.'
+    ],
+    correct: 0,
+    explain: 'Ni sap que n\'hi ha (¬□r) ni sap que no n\'hi ha (¬□¬r): encara té el dubte.'
+  },
+  {
+    id: 'q26',
+    q: 'Si □p vol dir "sap p", per què s\'exigeix que □p → p sigui cert?',
+    options: [
+      'Perquè només es pot saber el que és cert.',
+      'Perquè tot el que és cert ja se sap.',
+      'Perquè qui sap una cosa sap que la sap.',
+      'Perquè ningú no pot dubtar mai de res.'
+    ],
+    correct: 0,
+    explain: 'Es pot creure una cosa falsa, però no saber-la. Per això les fletxes del saber són reflexives.'
+  },
+  {
+    id: 'q27',
+    q: 'Si □ vol dir "obligatori", per què □p → p pot fallar?',
+    options: [
+      'Perquè una norma es pot incomplir.',
+      'Perquè allò obligatori no està permès.',
+      'Perquè les normes no tenen res a veure amb la lògica.',
+      'No pot fallar: sempre es compleix.'
+    ],
+    correct: 0,
+    explain: 'És obligatori parar en vermell, però hi ha qui no ho fa. El que sí que demanem és □p → ◇p: allò obligatori està permès.'
+  },
+  {
+    id: 'q28',
+    q: 'Si □ vol dir "obligatori", com s\'escriu "Està prohibit p"?',
+    options: [
+      '□¬p',
+      '¬□p',
+      '◇¬p',
+      '¬□¬p'
+    ],
+    correct: 0,
+    explain: 'Prohibit fer p és obligatori no fer-ho (□¬p). En canvi, ¬□p només diu que p no és obligatori.'
+  },
+  {
+    id: 'q29',
+    q: 'Si les fletxes porten als moments futurs, què vol dir □◇r (r = "Hi ha festa")?',
+    options: [
+      'Sempre quedarà alguna festa més endavant.',
+      'Hi haurà una festa i després cap més.',
+      'Un dia començarà una festa que ja no s\'acabarà mai.',
+      'No hi haurà cap més festa a partir d\'ara.'
+    ],
+    correct: 0,
+    explain: 'Vagis al moment futur que vagis (□), encara en tindràs un de posterior amb festa (◇r).'
+  },
+  {
+    id: 'q30',
+    q: 'Quin axioma es compleix a tots els models de Kripke, siguin com siguin les fletxes?',
+    options: [
+      '□(p → q) → (□p → □q)',
+      '□p → p',
+      '□p → □□p',
+      '◇p → □◇p'
+    ],
+    correct: 0,
+    explain: 'És l\'axioma K, la base de totes aquestes lògiques. Els altres demanen fletxes reflexives, transitives o euclidianes.'
   }
 ];
 
@@ -2319,10 +2578,6 @@ const LAB_PRESETS = [
 // ===== js/app.js =====
 // Controlador principal de Multivers Modal
 
-
-
-
-
 // ==================== ESTAT DEL JUGADOR (LocalStorage) ====================
 const STORAGE_KEY = 'multivers_modal_save_v1';
 
@@ -2338,6 +2593,7 @@ function loadState() {
         completedMissions: parsed.completedMissions || [],
         completedBuilders: parsed.completedBuilders || [],
         badges: parsed.badges || [],
+        rewardedQuestions: parsed.rewardedQuestions || [],
         bestQuizScore: parsed.bestQuizScore || 0
       };
     }
@@ -2347,6 +2603,7 @@ function loadState() {
     completedMissions: [],
     completedBuilders: [],
     badges: [],
+    rewardedQuestions: [],
     bestQuizScore: 0
   };
 }
@@ -2714,13 +2971,15 @@ function renderQuickControls(containerEl, graphInstance, { allowToggleProps, all
         if (a.id === b.id && worlds.length > 2 && !graphInstance.model.edges.some(e => e.from === a.id && e.to === b.id)) {
           continue;
         }
-        const exists = graphInstance.model.edges.some(e => e.from === a.id && e.to === b.id);
+        const edge = graphInstance.model.edges.find(e => e.from === a.id && e.to === b.id);
+        const exists = Boolean(edge);
+        const locked = Boolean(edge?.locked);
         const cleanName = (nm) => nm.replace(/\s*\(w[₀-₉0-9]+\)/, '');
         const shortA = cleanName(a.name);
         const shortB = cleanName(b.name);
         const label = a.id === b.id ? `${shortA} ↺` : `${shortA} → ${shortB}`;
-        html += `<button class="qc-portal-btn ${exists ? 'is-on' : 'is-off'}" data-qc-from="${a.id}" data-qc-to="${b.id}">
-          ${exists ? '✅' : '➕'} ${label}
+        html += `<button class="qc-portal-btn ${exists ? 'is-on' : 'is-off'}" data-qc-from="${a.id}" data-qc-to="${b.id}"${locked ? ' disabled title="Aquest camí és fix en aquesta missió"' : ''}>
+          ${locked ? '🔒' : exists ? '✅' : '➕'} ${label}
         </button>`;
       }
     }
@@ -2751,14 +3010,7 @@ function renderQuickControls(containerEl, graphInstance, { allowToggleProps, all
 
 function refreshMissionTruth() {
   const m = MISSIONS[currentMissionIdx];
-  let truthMap;
-  if (typeof m.customTruthMap === 'function') {
-    truthMap = m.customTruthMap(missionGraph.model, evalFormulaStr);
-  } else {
-    const ast = parseFormula(m.formulaFocus);
-    truthMap = evaluateAllWorlds(ast, missionGraph.model);
-  }
-  missionGraph.setTruthMap(truthMap);
+  missionGraph.setTruthMap(evaluateAllWorlds(parseFormula(m.formulaFocus), missionGraph.model));
 
   // Actualitza la llista de passos en viu (✅ / ⬜)
   const checklistEl = document.getElementById('mission-checklist');
@@ -3168,6 +3420,16 @@ function shuffle(arr) {
   return copy;
 }
 
+// Barreja les opcions d'una pregunta i recalcula quina és la correcta
+function shuffleOptions(item) {
+  const order = shuffle(item.options.map((_, idx) => idx));
+  return {
+    ...item,
+    options: order.map(idx => item.options[idx]),
+    correct: order.indexOf(item.correct)
+  };
+}
+
 function startQuiz(timed) {
   sfx.playClick();
   clearInterval(quizState.timerId);
@@ -3175,7 +3437,7 @@ function startQuiz(timed) {
     timed,
     timeLeft: 60,
     timerId: null,
-    deck: shuffle(QUIZ_BANK),
+    deck: shuffle(QUIZ_BANK).slice(0, QUIZ_ROUND_SIZE).map(shuffleOptions),
     qIdx: 0,
     score: 0,
     combo: 0,
@@ -3258,7 +3520,11 @@ function handleQuizAnswer(chosenIdx) {
     const mult = Math.min(4, 1 + Math.floor((quizState.combo - 1) / 2));
     const gained = 25 * mult;
     quizState.score += gained;
-    awardXP(15);
+    // Cada pregunta dona XP només la primera vegada que s'encerta
+    if (!state.rewardedQuestions.includes(item.id)) {
+      state.rewardedQuestions.push(item.id);
+      awardXP(15);
+    }
 
     if (quizState.combo >= 5) {
       unlockBadge('speedster');
@@ -3292,7 +3558,7 @@ function finishQuiz() {
   document.getElementById('quiz-end-title').textContent =
     quizState.qIdx >= quizState.deck.length ? '🎉 Has completat totes les preguntes!' : '⏱️ Temps esgotat!';
   document.getElementById('quiz-final-score').textContent = quizState.score;
-  document.getElementById('quiz-final-hits').textContent = `${quizState.hits} / ${QUIZ_BANK.length}`;
+  document.getElementById('quiz-final-hits').textContent = `${quizState.hits} / ${quizState.deck.length}`;
 }
 
 function stopQuizToLobby() {
