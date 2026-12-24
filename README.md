@@ -19,3 +19,8 @@ Aplicació interactiva, visual i gamificada en **català** per **aprendre lògic
 3. **Traductor automàtic a català planer i desglossament pas a pas** de qualsevol fórmula modal.
 4. **Laboratori de Kripke complet**, **Constructor d'Escenaris** (5 reptes), **Quiz Quàntic Arcade** (contra-rellotge o Zen) i **Grimori amb simulador d'interruptors**.
 5. **Adaptada a iPhone** (`mobile/ios/MultiversModal.xcodeproj` amb `WKWebView` offline, zoom intel·ligent de targetes i selector `Aa` de mida de lletra).
+
+## 🛠️ Generar i compilar
+
+- **Web:** la pàgina només carrega `js/bundle.js`. Després de canviar qualsevol mòdul de `js/`, executa `python3 scripts/build.py` abans de publicar.
+- **iPhone:** obre `mobile/ios/MultiversModal.xcodeproj` amb Xcode i compila. La fase «Genera www» posa la web dins de l'app cada vegada; no cal copiar res a mà.

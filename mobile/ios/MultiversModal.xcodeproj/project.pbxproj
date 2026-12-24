@@ -9,13 +9,11 @@
 /* Begin PBXBuildFile section */
 		A10000010000000000000001 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000001 /* App.swift */; };
 		A10000020000000000000002 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000020000000000000002 /* Assets.xcassets */; };
-		A10000030000000000000003 /* www in Resources */ = {isa = PBXBuildFile; fileRef = A20000030000000000000003 /* www */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		A20000010000000000000001 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		A20000020000000000000002 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		A20000030000000000000003 /* www */ = {isa = PBXFileReference; lastKnownFileType = folder; path = www; sourceTree = "<group>"; };
 		A20000040000000000000004 /* MultiversModal.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MultiversModal.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -43,7 +41,6 @@
 			children = (
 				A20000010000000000000001 /* App.swift */,
 				A20000020000000000000002 /* Assets.xcassets */,
-				A20000030000000000000003 /* www */,
 			);
 			path = MultiversModal;
 			sourceTree = "<group>";
@@ -66,6 +63,7 @@
 				A60000010000000000000001 /* Sources */,
 				A30000010000000000000001 /* Frameworks */,
 				A70000010000000000000001 /* Resources */,
+				AB0000010000000000000001 /* Genera www */,
 			);
 			buildRules = (
 			);
@@ -116,11 +114,28 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000020000000000000002 /* Assets.xcassets in Resources */,
-				A10000030000000000000003 /* www in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		AB0000010000000000000001 /* Genera www */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Genera www";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\n/usr/bin/python3 \"$SRCROOT/../../scripts/build.py\" --www \"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/www\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		A60000010000000000000001 /* Sources */ = {
@@ -182,6 +197,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = Q479WYX9TL;
 				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Multivers Modal";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
@@ -210,6 +226,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = Q479WYX9TL;
 				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Multivers Modal";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
