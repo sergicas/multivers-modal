@@ -115,7 +115,10 @@ function updateHUD() {
 function switchTab(tabId) {
   sfx.playClick();
   document.querySelectorAll('.nav-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tab === tabId);
+    const isActive = btn.dataset.tab === tabId;
+    btn.classList.toggle('active', isActive);
+    if (isActive) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
   document.querySelectorAll('.tab-panel').forEach(panel => {
     panel.classList.toggle('active', panel.id === `tab-${tabId}`);
@@ -125,6 +128,7 @@ function switchTab(tabId) {
   if (tabId === 'adventure') refreshMissionView();
   if (tabId === 'lab') refreshLabEvaluation();
   if (tabId === 'arena') refreshBuilderEvaluation();
+  window.scrollTo(0, 0);
 }
 
 document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -133,9 +137,8 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
 
 document.getElementById('brand-home').addEventListener('click', () => switchTab('home'));
 document.getElementById('btn-start-adventure').addEventListener('click', () => {
-  currentMissionIdx = 0;
   switchTab('adventure');
-  loadMission(0);
+  openMission(0);
 });
 document.getElementById('btn-open-lab').addEventListener('click', () => switchTab('lab'));
 
@@ -187,9 +190,8 @@ function renderHomeGrid() {
 
   mGrid.querySelectorAll('.mission-tile').forEach(tile => {
     tile.addEventListener('click', () => {
-      currentMissionIdx = Number(tile.dataset.midx);
       switchTab('adventure');
-      loadMission(currentMissionIdx);
+      openMission(Number(tile.dataset.midx));
     });
   });
 
@@ -220,7 +222,50 @@ function evalFormulaStr(formulaStr, model, worldId) {
   return evaluateAST(ast, model, worldId);
 }
 
+// Al mòbil cada missió té dues pantalles: «learn» (història) i «practice» (exercici).
+// En pantalles amples es veuen totes dues i el commutador queda amagat per CSS.
+function setMissionView(view) {
+  document.getElementById('adventure-layout').dataset.view = view;
+  document.querySelectorAll('[data-mview]').forEach(btn => {
+    const isActive = btn.dataset.mview === view;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', String(isActive));
+  });
+}
+
+// Obre una missió des del principi: història i a dalt de tot
+function openMission(idx) {
+  currentMissionIdx = idx;
+  loadMission(idx);
+  setMissionView('learn');
+  window.scrollTo(0, 0);
+}
+
+// Mostra una explicació i, si queda fora de la vista, s'hi desplaça
+function showMissionTrace(titleHtml, bodyHtml) {
+  const box = document.getElementById('mission-trace-box');
+  document.getElementById('mission-trace-title').innerHTML = titleHtml;
+  document.getElementById('mission-trace-body').innerHTML = bodyHtml;
+  box.classList.remove('is-idle');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  box.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+}
+
 function initMissionSection() {
+  document.querySelectorAll('[data-mview]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sfx.playClick();
+      setMissionView(btn.dataset.mview);
+      window.scrollTo(0, 0);
+    });
+  });
+
+  document.getElementById('btn-go-practice').addEventListener('click', () => {
+    sfx.playClick();
+    setMissionView('practice');
+    window.scrollTo(0, 0);
+  });
+
   const container = document.getElementById('mission-graph-container');
   missionGraph = new MultiverseGraph(container, {
     onChange: () => {
@@ -247,15 +292,13 @@ function initMissionSection() {
     const trace = explainAtWorld(ast, missionGraph.model, wId);
     sfx.playScan();
     missionGraph.triggerScanAnimation(trace);
-    document.getElementById('mission-trace-title').innerHTML = trace.title;
-    document.getElementById('mission-trace-body').innerHTML = trace.html;
+    showMissionTrace(trace.title, trace.html);
   });
 
   document.getElementById('btn-mission-hint').addEventListener('click', () => {
     const m = MISSIONS[currentMissionIdx];
     sfx.playClick();
-    document.getElementById('mission-trace-title').innerHTML = '💡 Pista d\'en Krip';
-    document.getElementById('mission-trace-body').innerHTML = m.hint;
+    showMissionTrace('💡 Pista d\'en Krip', m.hint);
   });
 
   document.getElementById('btn-mission-reset').addEventListener('click', () => {
@@ -278,8 +321,6 @@ function initMissionSection() {
       launchConfetti(85);
       traceBox.classList.remove('status-err');
       traceBox.classList.add('status-ok');
-      document.getElementById('mission-trace-title').innerHTML = '🎉 MISSIÓ SUPERADA!';
-      document.getElementById('mission-trace-body').innerHTML = res.msg;
 
       if (!state.completedMissions.includes(m.id)) {
         state.completedMissions.push(m.id);
@@ -297,20 +338,19 @@ function initMissionSection() {
       } else {
         nextBtn.classList.add('hidden');
       }
+      showMissionTrace('🎉 MISSIÓ SUPERADA!', res.msg);
     } else {
       sfx.playError();
       traceBox.classList.remove('status-ok');
       traceBox.classList.add('status-err');
-      document.getElementById('mission-trace-title').innerHTML = '⚡ Encara no és estable...';
-      document.getElementById('mission-trace-body').innerHTML = res.msg;
+      showMissionTrace('⚡ Encara no és estable...', res.msg);
     }
   });
 
   document.getElementById('btn-next-mission').addEventListener('click', () => {
     if (currentMissionIdx < MISSIONS.length - 1) {
-      currentMissionIdx++;
       sfx.playClick();
-      loadMission(currentMissionIdx);
+      openMission(currentMissionIdx + 1);
     }
   });
 
@@ -332,11 +372,14 @@ function renderMissionStepper() {
 
   bar.querySelectorAll('.step-pill').forEach(btn => {
     btn.addEventListener('click', () => {
-      currentMissionIdx = Number(btn.dataset.step);
       sfx.playClick();
-      loadMission(currentMissionIdx);
+      openMission(Number(btn.dataset.step));
     });
   });
+
+  // Centra la missió activa a la barra, que al mòbil no hi cap sencera
+  const activePill = bar.querySelector('.step-pill.active');
+  if (activePill) bar.scrollLeft = activePill.offsetLeft - bar.offsetLeft - Math.max(0, (bar.clientWidth - activePill.offsetWidth) / 2);
 }
 
 function loadMission(idx) {
@@ -355,7 +398,7 @@ function loadMission(idx) {
   try {
     const ast = parseFormula(m.formulaFocus);
     document.getElementById('mission-catalan-strip').innerHTML =
-      `🗣️ <strong> Què vol dir <code>${formatAST(ast)}</code> en català?</strong> «${formulaToCatalan(ast)}»`;
+      `<details${window.matchMedia('(max-width: 960px)').matches ? '' : ' open'}><summary>🗣️ <strong>Què vol dir <code>${formatAST(ast)}</code> en català?</strong></summary> «${formulaToCatalan(ast)}»</details>`;
   } catch (_) {
     document.getElementById('mission-catalan-strip').textContent = '';
   }
@@ -380,6 +423,7 @@ function loadMission(idx) {
 
   const traceBox = document.getElementById('mission-trace-box');
   traceBox.classList.remove('status-ok', 'status-err');
+  traceBox.classList.add('is-idle');
   document.getElementById('mission-trace-title').innerHTML = `Fórmula objectiu: <code>${m.formulaFocus}</code>`;
   document.getElementById('mission-trace-body').innerHTML =
     'Completa els passos marcats a dalt fins que es posin en ✅ i prem <strong>✅ Comprova la Resposta!</strong>';
@@ -485,6 +529,7 @@ function refreshMissionTruth() {
 }
 
 function refreshMissionView() {
+  renderMissionStepper();
   refreshMissionTruth();
 }
 

@@ -31,11 +31,11 @@
     </div>
 
     <nav class="nav-tabs" aria-label="Seccions principals">
-      <button class="nav-btn active" data-tab="home">🏠 Base</button>
-      <button class="nav-btn" data-tab="adventure">🗺️ Aventura</button>
-      <button class="nav-btn" data-tab="lab">🧪 Laboratori</button>
-      <button class="nav-btn" data-tab="arena">🎮 Reptes</button>
-      <button class="nav-btn" data-tab="grimoire">📖 Grimori</button>
+      <button class="nav-btn active" data-tab="home"><span class="nav-ico" aria-hidden="true">🏠</span> <span class="nav-lbl">Base</span></button>
+      <button class="nav-btn" data-tab="adventure"><span class="nav-ico" aria-hidden="true">🗺️</span> <span class="nav-lbl">Aventura</span></button>
+      <button class="nav-btn" data-tab="lab"><span class="nav-ico" aria-hidden="true">🧪</span> <span class="nav-lbl">Laboratori</span></button>
+      <button class="nav-btn" data-tab="arena"><span class="nav-ico" aria-hidden="true">🎮</span> <span class="nav-lbl">Reptes</span></button>
+      <button class="nav-btn" data-tab="grimoire"><span class="nav-ico" aria-hidden="true">📖</span> <span class="nav-lbl">Grimori</span></button>
     </nav>
 
     <div class="player-hud">
@@ -104,7 +104,13 @@
     <section id="tab-adventure" class="tab-panel">
       <div class="mission-selector-bar" id="mission-stepper"></div>
 
-      <div class="adventure-layout">
+      <!-- Commutador Aprèn / Practica (només quan la missió és d'una sola columna) -->
+      <div class="mission-view-switch" role="group" aria-label="Parts de la missió">
+        <button class="mv-btn active" data-mview="learn" aria-pressed="true">📖 Aprèn</button>
+        <button class="mv-btn" data-mview="practice" aria-pressed="false">🎯 Practica</button>
+      </div>
+
+      <div class="adventure-layout" id="adventure-layout" data-view="learn">
         <!-- Columna esquerra: Història, Krip i teoria visual -->
         <div class="card story-card">
           <div class="story-banner-wrap">
@@ -126,10 +132,14 @@
           </div>
 
           <div class="story-body" id="mission-story-html"></div>
+
+          <div class="mission-learn-cta">
+            <button class="btn btn-primary btn-lg" id="btn-go-practice">🎯 Ara, a practicar!</button>
+          </div>
         </div>
 
         <!-- Columna dreta: Tauler interactiu del repte -->
-        <div class="card workspace-card">
+        <div class="card workspace-card" id="mission-workspace">
           <div class="goal-banner">
             <div class="goal-label">🎯 QUÈ HAS DE FER EN AQUEST EXERCICI?</div>
             <p id="mission-goal-text"></p>
@@ -137,15 +147,15 @@
             <div class="plain-catalan-strip" id="mission-catalan-strip"></div>
           </div>
 
-          <div class="toolbar-row">
+          <div class="toolbar-row mission-toolbar">
             <div class="tool-group" id="mission-tools">
-              <button class="tool-btn active" data-mtool="interact" title="Mou targetes i clica interruptors">👆 Interactua</button>
-              <button class="tool-btn" data-mtool="portal" id="btn-mtool-portal" title="Toca un escenari d'origen i un de destí per obrir o tancar un camí">🔗 Camí</button>
+              <button class="tool-btn active" data-mtool="interact" title="Mou targetes i clica interruptors"><span class="tool-ico">👆</span> <span>Interactua</span></button>
+              <button class="tool-btn" data-mtool="portal" id="btn-mtool-portal" title="Toca un escenari d'origen i un de destí per obrir o tancar un camí"><span class="tool-ico">🔗</span> <span>Camí</span></button>
             </div>
             <div class="tool-group">
-              <button class="tool-btn accent-scan" id="btn-mission-scan" title="Analitza per què es compleix o falla la fórmula">⚡ Explica'm per què</button>
-              <button class="tool-btn" id="btn-mission-hint">💡 Pista</button>
-              <button class="tool-btn" id="btn-mission-reset">↺ Reinicia</button>
+              <button class="tool-btn accent-scan" id="btn-mission-scan" title="Analitza per què es compleix o falla la fórmula"><span class="tool-ico">⚡</span> <span>Explica'm<span class="wide-only"> per què</span></span></button>
+              <button class="tool-btn" id="btn-mission-hint"><span class="tool-ico">💡</span> <span>Pista</span></button>
+              <button class="tool-btn" id="btn-mission-reset"><span class="tool-ico">↺</span> <span>Reinicia</span></button>
             </div>
           </div>
 
@@ -162,7 +172,7 @@
             <span class="legend-tip">🟢 ✓ = Compleix · 🔴 ✗ = Falla</span>
           </div>
 
-          <div class="trace-box" id="mission-trace-box">
+          <div class="trace-box is-idle" id="mission-trace-box" aria-live="polite">
             <div class="trace-title" id="mission-trace-title">Fórmula activa: <code id="mission-formula-chip"></code></div>
             <div class="trace-body" id="mission-trace-body">Completa els passos de dalt i prem <strong>✅ Comprova la Resposta!</strong></div>
           </div>

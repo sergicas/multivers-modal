@@ -50,11 +50,11 @@
     </div>
 
     <nav class="nav-tabs" aria-label="Seccions principals">
-      <button class="nav-btn active" data-tab="home">🏠 Base</button>
-      <button class="nav-btn" data-tab="adventure">🗺️ Aventura</button>
-      <button class="nav-btn" data-tab="lab">🧪 Laboratori</button>
-      <button class="nav-btn" data-tab="arena">🎮 Reptes</button>
-      <button class="nav-btn" data-tab="grimoire">📖 Grimori</button>
+      <button class="nav-btn active" data-tab="home"><span class="nav-ico" aria-hidden="true">🏠</span> <span class="nav-lbl">Base</span></button>
+      <button class="nav-btn" data-tab="adventure"><span class="nav-ico" aria-hidden="true">🗺️</span> <span class="nav-lbl">Aventura</span></button>
+      <button class="nav-btn" data-tab="lab"><span class="nav-ico" aria-hidden="true">🧪</span> <span class="nav-lbl">Laboratori</span></button>
+      <button class="nav-btn" data-tab="arena"><span class="nav-ico" aria-hidden="true">🎮</span> <span class="nav-lbl">Reptes</span></button>
+      <button class="nav-btn" data-tab="grimoire"><span class="nav-ico" aria-hidden="true">📖</span> <span class="nav-lbl">Grimori</span></button>
     </nav>
 
     <div class="player-hud">
@@ -123,7 +123,13 @@
     <section id="tab-adventure" class="tab-panel">
       <div class="mission-selector-bar" id="mission-stepper"></div>
 
-      <div class="adventure-layout">
+      <!-- Commutador Aprèn / Practica (només quan la missió és d'una sola columna) -->
+      <div class="mission-view-switch" role="group" aria-label="Parts de la missió">
+        <button class="mv-btn active" data-mview="learn" aria-pressed="true">📖 Aprèn</button>
+        <button class="mv-btn" data-mview="practice" aria-pressed="false">🎯 Practica</button>
+      </div>
+
+      <div class="adventure-layout" id="adventure-layout" data-view="learn">
         <!-- Columna esquerra: Història, Krip i teoria visual -->
         <div class="card story-card">
           <div class="story-banner-wrap">
@@ -145,10 +151,14 @@
           </div>
 
           <div class="story-body" id="mission-story-html"></div>
+
+          <div class="mission-learn-cta">
+            <button class="btn btn-primary btn-lg" id="btn-go-practice">🎯 Ara, a practicar!</button>
+          </div>
         </div>
 
         <!-- Columna dreta: Tauler interactiu del repte -->
-        <div class="card workspace-card">
+        <div class="card workspace-card" id="mission-workspace">
           <div class="goal-banner">
             <div class="goal-label">🎯 QUÈ HAS DE FER EN AQUEST EXERCICI?</div>
             <p id="mission-goal-text"></p>
@@ -156,15 +166,15 @@
             <div class="plain-catalan-strip" id="mission-catalan-strip"></div>
           </div>
 
-          <div class="toolbar-row">
+          <div class="toolbar-row mission-toolbar">
             <div class="tool-group" id="mission-tools">
-              <button class="tool-btn active" data-mtool="interact" title="Mou targetes i clica interruptors">👆 Interactua</button>
-              <button class="tool-btn" data-mtool="portal" id="btn-mtool-portal" title="Toca un escenari d'origen i un de destí per obrir o tancar un camí">🔗 Camí</button>
+              <button class="tool-btn active" data-mtool="interact" title="Mou targetes i clica interruptors"><span class="tool-ico">👆</span> <span>Interactua</span></button>
+              <button class="tool-btn" data-mtool="portal" id="btn-mtool-portal" title="Toca un escenari d'origen i un de destí per obrir o tancar un camí"><span class="tool-ico">🔗</span> <span>Camí</span></button>
             </div>
             <div class="tool-group">
-              <button class="tool-btn accent-scan" id="btn-mission-scan" title="Analitza per què es compleix o falla la fórmula">⚡ Explica'm per què</button>
-              <button class="tool-btn" id="btn-mission-hint">💡 Pista</button>
-              <button class="tool-btn" id="btn-mission-reset">↺ Reinicia</button>
+              <button class="tool-btn accent-scan" id="btn-mission-scan" title="Analitza per què es compleix o falla la fórmula"><span class="tool-ico">⚡</span> <span>Explica'm<span class="wide-only"> per què</span></span></button>
+              <button class="tool-btn" id="btn-mission-hint"><span class="tool-ico">💡</span> <span>Pista</span></button>
+              <button class="tool-btn" id="btn-mission-reset"><span class="tool-ico">↺</span> <span>Reinicia</span></button>
             </div>
           </div>
 
@@ -181,7 +191,7 @@
             <span class="legend-tip">🟢 ✓ = Compleix · 🔴 ✗ = Falla</span>
           </div>
 
-          <div class="trace-box" id="mission-trace-box">
+          <div class="trace-box is-idle" id="mission-trace-box" aria-live="polite">
             <div class="trace-title" id="mission-trace-title">Fórmula activa: <code id="mission-formula-chip"></code></div>
             <div class="trace-body" id="mission-trace-body">Completa els passos de dalt i prem <strong>✅ Comprova la Resposta!</strong></div>
           </div>
@@ -3054,7 +3064,10 @@ function updateHUD() {
 function switchTab(tabId) {
   sfx.playClick();
   document.querySelectorAll('.nav-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tab === tabId);
+    const isActive = btn.dataset.tab === tabId;
+    btn.classList.toggle('active', isActive);
+    if (isActive) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
   document.querySelectorAll('.tab-panel').forEach(panel => {
     panel.classList.toggle('active', panel.id === `tab-${tabId}`);
@@ -3064,6 +3077,7 @@ function switchTab(tabId) {
   if (tabId === 'adventure') refreshMissionView();
   if (tabId === 'lab') refreshLabEvaluation();
   if (tabId === 'arena') refreshBuilderEvaluation();
+  window.scrollTo(0, 0);
 }
 
 document.querySelectorAll('.nav-btn').forEach(btn => {
@@ -3072,9 +3086,8 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
 
 document.getElementById('brand-home').addEventListener('click', () => switchTab('home'));
 document.getElementById('btn-start-adventure').addEventListener('click', () => {
-  currentMissionIdx = 0;
   switchTab('adventure');
-  loadMission(0);
+  openMission(0);
 });
 document.getElementById('btn-open-lab').addEventListener('click', () => switchTab('lab'));
 
@@ -3126,9 +3139,8 @@ function renderHomeGrid() {
 
   mGrid.querySelectorAll('.mission-tile').forEach(tile => {
     tile.addEventListener('click', () => {
-      currentMissionIdx = Number(tile.dataset.midx);
       switchTab('adventure');
-      loadMission(currentMissionIdx);
+      openMission(Number(tile.dataset.midx));
     });
   });
 
@@ -3159,7 +3171,50 @@ function evalFormulaStr(formulaStr, model, worldId) {
   return evaluateAST(ast, model, worldId);
 }
 
+// Al mòbil cada missió té dues pantalles: «learn» (història) i «practice» (exercici).
+// En pantalles amples es veuen totes dues i el commutador queda amagat per CSS.
+function setMissionView(view) {
+  document.getElementById('adventure-layout').dataset.view = view;
+  document.querySelectorAll('[data-mview]').forEach(btn => {
+    const isActive = btn.dataset.mview === view;
+    btn.classList.toggle('active', isActive);
+    btn.setAttribute('aria-pressed', String(isActive));
+  });
+}
+
+// Obre una missió des del principi: història i a dalt de tot
+function openMission(idx) {
+  currentMissionIdx = idx;
+  loadMission(idx);
+  setMissionView('learn');
+  window.scrollTo(0, 0);
+}
+
+// Mostra una explicació i, si queda fora de la vista, s'hi desplaça
+function showMissionTrace(titleHtml, bodyHtml) {
+  const box = document.getElementById('mission-trace-box');
+  document.getElementById('mission-trace-title').innerHTML = titleHtml;
+  document.getElementById('mission-trace-body').innerHTML = bodyHtml;
+  box.classList.remove('is-idle');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  box.scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+}
+
 function initMissionSection() {
+  document.querySelectorAll('[data-mview]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sfx.playClick();
+      setMissionView(btn.dataset.mview);
+      window.scrollTo(0, 0);
+    });
+  });
+
+  document.getElementById('btn-go-practice').addEventListener('click', () => {
+    sfx.playClick();
+    setMissionView('practice');
+    window.scrollTo(0, 0);
+  });
+
   const container = document.getElementById('mission-graph-container');
   missionGraph = new MultiverseGraph(container, {
     onChange: () => {
@@ -3186,15 +3241,13 @@ function initMissionSection() {
     const trace = explainAtWorld(ast, missionGraph.model, wId);
     sfx.playScan();
     missionGraph.triggerScanAnimation(trace);
-    document.getElementById('mission-trace-title').innerHTML = trace.title;
-    document.getElementById('mission-trace-body').innerHTML = trace.html;
+    showMissionTrace(trace.title, trace.html);
   });
 
   document.getElementById('btn-mission-hint').addEventListener('click', () => {
     const m = MISSIONS[currentMissionIdx];
     sfx.playClick();
-    document.getElementById('mission-trace-title').innerHTML = '💡 Pista d\'en Krip';
-    document.getElementById('mission-trace-body').innerHTML = m.hint;
+    showMissionTrace('💡 Pista d\'en Krip', m.hint);
   });
 
   document.getElementById('btn-mission-reset').addEventListener('click', () => {
@@ -3217,8 +3270,6 @@ function initMissionSection() {
       launchConfetti(85);
       traceBox.classList.remove('status-err');
       traceBox.classList.add('status-ok');
-      document.getElementById('mission-trace-title').innerHTML = '🎉 MISSIÓ SUPERADA!';
-      document.getElementById('mission-trace-body').innerHTML = res.msg;
 
       if (!state.completedMissions.includes(m.id)) {
         state.completedMissions.push(m.id);
@@ -3236,20 +3287,19 @@ function initMissionSection() {
       } else {
         nextBtn.classList.add('hidden');
       }
+      showMissionTrace('🎉 MISSIÓ SUPERADA!', res.msg);
     } else {
       sfx.playError();
       traceBox.classList.remove('status-ok');
       traceBox.classList.add('status-err');
-      document.getElementById('mission-trace-title').innerHTML = '⚡ Encara no és estable...';
-      document.getElementById('mission-trace-body').innerHTML = res.msg;
+      showMissionTrace('⚡ Encara no és estable...', res.msg);
     }
   });
 
   document.getElementById('btn-next-mission').addEventListener('click', () => {
     if (currentMissionIdx < MISSIONS.length - 1) {
-      currentMissionIdx++;
       sfx.playClick();
-      loadMission(currentMissionIdx);
+      openMission(currentMissionIdx + 1);
     }
   });
 
@@ -3271,11 +3321,14 @@ function renderMissionStepper() {
 
   bar.querySelectorAll('.step-pill').forEach(btn => {
     btn.addEventListener('click', () => {
-      currentMissionIdx = Number(btn.dataset.step);
       sfx.playClick();
-      loadMission(currentMissionIdx);
+      openMission(Number(btn.dataset.step));
     });
   });
+
+  // Centra la missió activa a la barra, que al mòbil no hi cap sencera
+  const activePill = bar.querySelector('.step-pill.active');
+  if (activePill) bar.scrollLeft = activePill.offsetLeft - bar.offsetLeft - Math.max(0, (bar.clientWidth - activePill.offsetWidth) / 2);
 }
 
 function loadMission(idx) {
@@ -3294,7 +3347,7 @@ function loadMission(idx) {
   try {
     const ast = parseFormula(m.formulaFocus);
     document.getElementById('mission-catalan-strip').innerHTML =
-      `🗣️ <strong> Què vol dir <code>${formatAST(ast)}</code> en català?</strong> «${formulaToCatalan(ast)}»`;
+      `<details${window.matchMedia('(max-width: 960px)').matches ? '' : ' open'}><summary>🗣️ <strong>Què vol dir <code>${formatAST(ast)}</code> en català?</strong></summary> «${formulaToCatalan(ast)}»</details>`;
   } catch (_) {
     document.getElementById('mission-catalan-strip').textContent = '';
   }
@@ -3319,6 +3372,7 @@ function loadMission(idx) {
 
   const traceBox = document.getElementById('mission-trace-box');
   traceBox.classList.remove('status-ok', 'status-err');
+  traceBox.classList.add('is-idle');
   document.getElementById('mission-trace-title').innerHTML = `Fórmula objectiu: <code>${m.formulaFocus}</code>`;
   document.getElementById('mission-trace-body').innerHTML =
     'Completa els passos marcats a dalt fins que es posin en ✅ i prem <strong>✅ Comprova la Resposta!</strong>';
@@ -3424,6 +3478,7 @@ function refreshMissionTruth() {
 }
 
 function refreshMissionView() {
+  renderMissionStepper();
   refreshMissionTruth();
 }
 
@@ -6169,6 +6224,35 @@ code {
   font-size: 1.15rem;
 }
 
+/* Commutador Aprèn / Practica: només visible en una sola columna */
+.mission-view-switch,
+.mission-learn-cta {
+  display: none;
+}
+
+.mv-btn {
+  flex: 1;
+  min-height: 44px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mv-btn.active {
+  background: #ffffff;
+  color: #4338ca;
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.18);
+}
+
+.plain-catalan-strip summary {
+  cursor: pointer;
+}
+
 /* ==================== RESPONSIVE (iPhone & Galaxy Z Fold Plegat / Desplegat) ==================== */
 @media (max-width: 960px) {
   .hero-card,
@@ -6181,6 +6265,27 @@ code {
 
   .grim-card.span-2 {
     grid-column: span 1;
+  }
+
+  /* Missió en dues pantalles: història i exercici */
+  .mission-view-switch {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 12px;
+    border-radius: 999px;
+    background: #e0e7ff;
+  }
+
+  .mission-learn-cta {
+    display: flex;
+    justify-content: center;
+    margin-top: 16px;
+  }
+
+  .adventure-layout[data-view="learn"] .workspace-card,
+  .adventure-layout[data-view="practice"] .story-card {
+    display: none;
   }
 
   .flavors-mini-grid,
@@ -6379,6 +6484,251 @@ code {
     right: 14px;
     bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   }
+
+  /* ---- Navegació inferior i botó d'acció fixos ---- */
+  :root {
+    --nav-h: 60px;
+    --action-h: 72px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* Un filtre o una transformació en un avantpassat faria que «fixed» no es fixés a la pantalla */
+  .topbar,
+  #tab-adventure .card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .topbar {
+    position: static;
+    flex-wrap: nowrap;
+  }
+
+  .tab-panel {
+    animation-name: fadeOnly;
+  }
+
+  .brand {
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .brand-title {
+    font-size: 18px;
+    line-height: 1.15;
+  }
+
+  .player-hud {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .rank-pill, .xp-pill {
+    font-size: 14px;
+    padding: 6px 9px;
+  }
+
+  .icon-btn, .text-size-btn {
+    width: auto;
+    min-width: 44px;
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .nav-tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 100;
+    gap: 0;
+    overflow: visible;
+    padding: 4px calc(4px + env(safe-area-inset-right, 0px)) calc(4px + var(--safe-b)) calc(4px + env(safe-area-inset-left, 0px));
+    background: #ffffff;
+    border-top: 1px solid var(--border-glow);
+    box-shadow: 0 -4px 18px rgba(99, 102, 241, 0.1);
+  }
+
+  .nav-btn,
+  .nav-btn.active {
+    flex: 1 1 0;
+    min-width: 0;
+    height: calc(var(--nav-h) - 8px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    padding: 0;
+    border-radius: 12px;
+    font-size: 12px;
+    line-height: 1.2;
+    box-shadow: none;
+  }
+
+  .nav-btn.active {
+    background: #e0e7ff;
+    color: #3730a3;
+  }
+
+  .nav-ico {
+    font-size: 21px;
+  }
+
+  html[data-text-scale="large"] .nav-btn { font-size: 13px; }
+  html[data-text-scale="xlarge"] .nav-btn { font-size: 14px; }
+
+  .app-main {
+    padding-bottom: calc(var(--nav-h) + var(--safe-b) + 24px);
+  }
+
+  #tab-adventure {
+    padding-bottom: var(--action-h);
+  }
+
+  .mission-learn-cta,
+  .mission-footer-actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--nav-h) + var(--safe-b));
+    z-index: 90;
+    height: var(--action-h);
+    margin: 0;
+    padding: 8px 12px;
+    flex-wrap: nowrap;
+    align-items: center;
+    background: linear-gradient(rgba(244, 247, 255, 0), #f4f7ff 28%);
+    pointer-events: none;
+  }
+
+  .mission-learn-cta .btn-lg,
+  .mission-footer-actions .btn-lg {
+    pointer-events: auto;
+    min-height: 52px;
+    padding: 8px 16px;
+  }
+
+  /* Un cop superada, l'acció principal és passar a la següent */
+  .mission-footer-actions:has(#btn-next-mission:not(.hidden)) #btn-check-mission {
+    display: none;
+  }
+
+  /* Ordre a l'exercici: objectiu, eines, dibuix, explicació, passos, comandaments i llegenda */
+  .adventure-layout[data-view="practice"] .workspace-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .workspace-card .goal-banner {
+    display: contents;
+  }
+
+  .workspace-card .goal-label {
+    display: none;
+  }
+
+  #mission-goal-text {
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #fffbeb, #fdf2f8);
+    border: 1.5px solid #fcd34d;
+    font-size: 0.96rem;
+    line-height: 1.45;
+  }
+
+  #mission-trace-box { order: 1; }
+  #mission-checklist { order: 2; }
+  #mission-quick-controls { order: 3; }
+  #mission-catalan-strip { order: 4; }
+  .workspace-card .legend-strip { order: 5; }
+
+  .workspace-card .graph-helper-banner {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+
+  #mission-trace-box {
+    margin: 10px 0 0;
+    scroll-margin-bottom: calc(var(--nav-h) + var(--action-h) + var(--safe-b) + 8px);
+  }
+
+  #mission-trace-box.is-idle {
+    display: none;
+  }
+
+  .mission-toolbar,
+  .mission-toolbar .tool-group {
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+
+  .mission-toolbar .tool-group {
+    display: contents;
+  }
+
+  .mission-toolbar .tool-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 50px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 0;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+
+  .mission-toolbar .tool-btn.hidden {
+    display: none;
+  }
+
+  .mission-toolbar .tool-ico {
+    font-size: 17px;
+  }
+
+  .wide-only {
+    display: none;
+  }
+
+  .mission-selector-bar {
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+    scrollbar-width: none;
+  }
+
+  .mission-selector-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .achievement-toast {
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+}
+
+/* iPhone estret: a la capçalera no hi cap tot amb la lletra gran */
+@media (max-width: 400px) {
+  .rank-pill {
+    display: none;
+  }
+}
+
+/* Mòbil en horitzontal: el dibuix ha de cabre sencer a la pantalla */
+@media (min-width: 681px) and (max-width: 960px) and (max-height: 500px) {
+  .multiverse-svg {
+    width: 527px;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+}
+
+@keyframes fadeOnly {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 ```

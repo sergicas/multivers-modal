@@ -1945,6 +1945,35 @@ code {
   font-size: 1.15rem;
 }
 
+/* Commutador Aprèn / Practica: només visible en una sola columna */
+.mission-view-switch,
+.mission-learn-cta {
+  display: none;
+}
+
+.mv-btn {
+  flex: 1;
+  min-height: 44px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mv-btn.active {
+  background: #ffffff;
+  color: #4338ca;
+  box-shadow: 0 2px 8px rgba(79, 70, 229, 0.18);
+}
+
+.plain-catalan-strip summary {
+  cursor: pointer;
+}
+
 /* ==================== RESPONSIVE (iPhone & Galaxy Z Fold Plegat / Desplegat) ==================== */
 @media (max-width: 960px) {
   .hero-card,
@@ -1957,6 +1986,27 @@ code {
 
   .grim-card.span-2 {
     grid-column: span 1;
+  }
+
+  /* Missió en dues pantalles: història i exercici */
+  .mission-view-switch {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 12px;
+    border-radius: 999px;
+    background: #e0e7ff;
+  }
+
+  .mission-learn-cta {
+    display: flex;
+    justify-content: center;
+    margin-top: 16px;
+  }
+
+  .adventure-layout[data-view="learn"] .workspace-card,
+  .adventure-layout[data-view="practice"] .story-card {
+    display: none;
   }
 
   .flavors-mini-grid,
@@ -2155,4 +2205,249 @@ code {
     right: 14px;
     bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   }
+
+  /* ---- Navegació inferior i botó d'acció fixos ---- */
+  :root {
+    --nav-h: 60px;
+    --action-h: 72px;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* Un filtre o una transformació en un avantpassat faria que «fixed» no es fixés a la pantalla */
+  .topbar,
+  #tab-adventure .card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .topbar {
+    position: static;
+    flex-wrap: nowrap;
+  }
+
+  .tab-panel {
+    animation-name: fadeOnly;
+  }
+
+  .brand {
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .brand-title {
+    font-size: 18px;
+    line-height: 1.15;
+  }
+
+  .player-hud {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .rank-pill, .xp-pill {
+    font-size: 14px;
+    padding: 6px 9px;
+  }
+
+  .icon-btn, .text-size-btn {
+    width: auto;
+    min-width: 44px;
+    height: 44px;
+    font-size: 16px;
+  }
+
+  .nav-tabs {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 100;
+    gap: 0;
+    overflow: visible;
+    padding: 4px calc(4px + env(safe-area-inset-right, 0px)) calc(4px + var(--safe-b)) calc(4px + env(safe-area-inset-left, 0px));
+    background: #ffffff;
+    border-top: 1px solid var(--border-glow);
+    box-shadow: 0 -4px 18px rgba(99, 102, 241, 0.1);
+  }
+
+  .nav-btn,
+  .nav-btn.active {
+    flex: 1 1 0;
+    min-width: 0;
+    height: calc(var(--nav-h) - 8px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+    padding: 0;
+    border-radius: 12px;
+    font-size: 12px;
+    line-height: 1.2;
+    box-shadow: none;
+  }
+
+  .nav-btn.active {
+    background: #e0e7ff;
+    color: #3730a3;
+  }
+
+  .nav-ico {
+    font-size: 21px;
+  }
+
+  html[data-text-scale="large"] .nav-btn { font-size: 13px; }
+  html[data-text-scale="xlarge"] .nav-btn { font-size: 14px; }
+
+  .app-main {
+    padding-bottom: calc(var(--nav-h) + var(--safe-b) + 24px);
+  }
+
+  #tab-adventure {
+    padding-bottom: var(--action-h);
+  }
+
+  .mission-learn-cta,
+  .mission-footer-actions {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: calc(var(--nav-h) + var(--safe-b));
+    z-index: 90;
+    height: var(--action-h);
+    margin: 0;
+    padding: 8px 12px;
+    flex-wrap: nowrap;
+    align-items: center;
+    background: linear-gradient(rgba(244, 247, 255, 0), #f4f7ff 28%);
+    pointer-events: none;
+  }
+
+  .mission-learn-cta .btn-lg,
+  .mission-footer-actions .btn-lg {
+    pointer-events: auto;
+    min-height: 52px;
+    padding: 8px 16px;
+  }
+
+  /* Un cop superada, l'acció principal és passar a la següent */
+  .mission-footer-actions:has(#btn-next-mission:not(.hidden)) #btn-check-mission {
+    display: none;
+  }
+
+  /* Ordre a l'exercici: objectiu, eines, dibuix, explicació, passos, comandaments i llegenda */
+  .adventure-layout[data-view="practice"] .workspace-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .workspace-card .goal-banner {
+    display: contents;
+  }
+
+  .workspace-card .goal-label {
+    display: none;
+  }
+
+  #mission-goal-text {
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #fffbeb, #fdf2f8);
+    border: 1.5px solid #fcd34d;
+    font-size: 0.96rem;
+    line-height: 1.45;
+  }
+
+  #mission-trace-box { order: 1; }
+  #mission-checklist { order: 2; }
+  #mission-quick-controls { order: 3; }
+  #mission-catalan-strip { order: 4; }
+  .workspace-card .legend-strip { order: 5; }
+
+  .workspace-card .graph-helper-banner {
+    padding: 6px 10px;
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+
+  #mission-trace-box {
+    margin: 10px 0 0;
+    scroll-margin-bottom: calc(var(--nav-h) + var(--action-h) + var(--safe-b) + 8px);
+  }
+
+  #mission-trace-box.is-idle {
+    display: none;
+  }
+
+  .mission-toolbar,
+  .mission-toolbar .tool-group {
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+
+  .mission-toolbar .tool-group {
+    display: contents;
+  }
+
+  .mission-toolbar .tool-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 50px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 4px 0;
+    font-size: 12px;
+    line-height: 1.25;
+  }
+
+  .mission-toolbar .tool-btn.hidden {
+    display: none;
+  }
+
+  .mission-toolbar .tool-ico {
+    font-size: 17px;
+  }
+
+  .wide-only {
+    display: none;
+  }
+
+  .mission-selector-bar {
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+    scrollbar-width: none;
+  }
+
+  .mission-selector-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .achievement-toast {
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+}
+
+/* iPhone estret: a la capçalera no hi cap tot amb la lletra gran */
+@media (max-width: 400px) {
+  .rank-pill {
+    display: none;
+  }
+}
+
+/* Mòbil en horitzontal: el dibuix ha de cabre sencer a la pantalla */
+@media (min-width: 681px) and (max-width: 960px) and (max-height: 500px) {
+  .multiverse-svg {
+    width: 527px;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+}
+
+@keyframes fadeOnly {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
