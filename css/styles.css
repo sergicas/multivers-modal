@@ -751,6 +751,36 @@ code {
   font-size: 0.93rem;
 }
 
+/* Noms tècnics i símbols, plegats perquè no destorbin qui comença */
+.curious-box {
+  margin: 14px 0 4px;
+  padding: 0 14px;
+  border: 1px dashed #c7d2fe;
+  border-radius: 13px;
+  font-size: 0.9rem;
+}
+
+.curious-box summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.why-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.why-list li {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
 .cyan-box {
   background: #ecfeff;
   border-left: 4px solid #06b6d4;

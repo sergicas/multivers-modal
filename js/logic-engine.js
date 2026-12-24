@@ -528,6 +528,104 @@ export function explainAtWorld(ast, model, worldId) {
   };
 }
 
+// Explicació per a nens: separa la fórmula en peces i diu, en paraules, si cadascuna es compleix i per què.
+// Retorna null si hi ha alguna peça que no sap explicar amb paraules senzilles.
+export function explainInWords(ast, model, worldId) {
+  const nameOf = (id) => model.worlds.find(w => w.id === id)?.name || id;
+  const here = nameOf(worldId);
+  const NOT = (sub) => ({ type: 'NOT', sub });
+
+  // Peces que s'han de complir totes: A ∧ B, i també ¬(A → B), que és A ∧ ¬B
+  const split = (node) => {
+    if (node.type === 'AND') return [...split(node.left), ...split(node.right)];
+    if (node.type === 'NOT' && node.sub.type === 'IMP') return [...split(node.sub.left), ...split(NOT(node.sub.right))];
+    return [node];
+  };
+
+  // Què passa de veritat a una targeta: "plou", "no hi ha festa"...
+  const PHRASES = {
+    p: ['plou 🌧️', 'no plou ☀️'],
+    q: ['portes paraigua ☂️', 'no portes paraigua'],
+    r: ['hi ha festa 🎉', 'no hi ha festa']
+  };
+  const WANTED = {
+    p: ['que plogui', 'que no plogui'],
+    q: ['que portis paraigua', 'que no portis paraigua'],
+    r: ['que hi hagi festa', 'que no hi hagi festa']
+  };
+  const list = (names) => {
+    const bold = names.map(n => `<strong>${n}</strong>`);
+    return bold.length < 2 ? bold.join('') : `${bold.slice(0, -1).join(', ')} i ${bold[bold.length - 1]}`;
+  };
+  const phrase = (node, isTrue) => {
+    if (node.type === 'NOT') return phrase(node.sub, !isTrue);
+    if (node.type === 'PROP') return PHRASES[node.name][isTrue ? 0 : 1];
+    if (node.type === 'DIA' && node.sub.type === 'PROP') {
+      return `${isTrue ? 'surt una fletxa' : 'no surt cap fletxa'} cap a una targeta on ${PHRASES[node.sub.name][0]}`;
+    }
+    if (node.type === 'BOX' && node.sub.type === 'PROP') {
+      return isTrue ? `és segur que després ${PHRASES[node.sub.name][0]}` : `no és segur ${WANTED[node.sub.name][0]} després`;
+    }
+    // □r ∧ ◇⊤: hi ha sortida i totes les sortides porten a la festa
+    if (formatAST(node) === '□r ∧ ◇⊤') return isTrue ? 's\'arriba segur a la festa 🎉' : 'no s\'arriba segur a la festa';
+    return null;
+  };
+
+  const modal = (node, negated) => {
+    const targets = getAccessibleWorlds(model, worldId);
+    const yes = targets.filter(t => evaluateAST(node.sub, model, t.id)).map(t => t.name);
+    const no = targets.filter(t => !evaluateAST(node.sub, model, t.id)).map(t => t.name);
+    const good = phrase(node.sub, true);
+    const bad = phrase(node.sub, false);
+    if (!good) return null;
+    // Quan volem que una cosa NO pugui passar o NO sigui segura, i ho és, cal dir-ho clarament
+    const unwanted = (what) => (negated ? ` Però volem que <strong>no ${what}</strong>!` : '');
+    if (node.type === 'DIA') {
+      if (targets.length === 0) return `De <strong>${here}</strong> no surt cap fletxa. Per això res no «pot passar».`;
+      return yes.length > 0
+        ? `Una fletxa porta a <strong>${yes[0]}</strong>, on ${good}. Amb una n'hi ha prou: <strong>pot passar</strong>.${unwanted('pugui passar')}`
+        : `${no.length > 1 ? 'Les fletxes porten' : 'La fletxa porta'} a ${list(no)}, on ${bad}. Per tant, <strong>no pot passar</strong>.`;
+    }
+    if (targets.length === 0) return `De <strong>${here}</strong> no surt cap fletxa. Cap targeta falla, i per això compta com a <strong>segur</strong>.${unwanted('sigui segur')}`;
+    if (node.sub.type === 'DIA') {
+      const goal = `cap a una targeta on ${phrase(node.sub.sub, true)}`;
+      return no.length === 0
+        ? `De ${list(yes)} surt una fletxa ${goal}. <strong>Segur que podràs!</strong>${unwanted('sigui segur')}`
+        : `De ${list(no)} no surt cap fletxa ${goal}. Per tant, <strong>no és segur</strong> que puguis.`;
+    }
+    return no.length === 0
+      ? `A totes les targetes on van les fletxes (${list(yes)}) ${good}. Per tant, és <strong>segur</strong>.${unwanted('sigui segur')}`
+      : `A ${list(no)} ${bad}. Per tant, <strong>no és segur</strong>.`;
+  };
+
+  const parts = [];
+  for (const node of split(ast)) {
+    const ok = evaluateAST(node, model, worldId);
+    let text = null;
+    const inner = node.type === 'NOT' ? node.sub : node;
+    if (inner.type === 'PROP') {
+      text = `A <strong>${here}</strong> ${phrase(inner, evaluateAST(inner, model, worldId))}.`
+        + (ok ? '' : ` Volem ${WANTED[inner.name][node === inner ? 0 : 1]}.`);
+    } else if (node.type === 'DIA' && node.sub.type === 'TOP') {
+      if (ok) continue; // condició tècnica: només cal parlar-ne quan falla
+      text = `De <strong>${here}</strong> no surt cap fletxa. En cal alguna!`;
+    } else if (inner.type === 'DIA' || inner.type === 'BOX') {
+      text = modal(inner, node !== inner);
+    } else if (node.type === 'IMP') {
+      const ifTrue = evaluateAST(node.left, model, worldId);
+      const [a, b] = [phrase(node.left, ifTrue), phrase(node.right, evaluateAST(node.right, model, worldId))];
+      if (a && b) {
+        text = !ifTrue ? `A <strong>${here}</strong> ${a}. La promesa no s'ha trencat.`
+          : ok ? `A <strong>${here}</strong> ${a} i ${b}. Promesa complerta!`
+            : `A <strong>${here}</strong> ${a} però ${b}. Promesa trencada!`;
+      }
+    }
+    if (!text) return null;
+    parts.push({ ok, text });
+  }
+  return parts;
+}
+
 // Comprovació de propietats dels marcs de Kripke (relació d'accessibilitat R)
 export function checkFrameProperties(model) {
   const ids = model.worlds.map(w => w.id);

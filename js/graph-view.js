@@ -119,20 +119,20 @@ export class MultiverseGraph {
     if (this.tool === 'portal') {
       if (!this.portalSourceId) {
         this.helperOverlay.className = 'graph-helper-banner mode-portal';
-        this.helperOverlay.innerHTML = '🔗 <strong>Connectar Camí (Pas 1/2):</strong> Toca l\'escenari d\'<strong>ORIGEN</strong> (o toca una fletxa per esborrar-la)';
+        this.helperOverlay.innerHTML = '➡️ Toca la targeta d\'on <strong>surt</strong> la fletxa. Per treure una fletxa, toca-la.';
       } else {
         const srcName = this.model.worlds.find(w => w.id === this.portalSourceId)?.name || this.portalSourceId;
         this.helperOverlay.className = 'graph-helper-banner mode-portal-step2';
-        this.helperOverlay.innerHTML = `🔗 <strong>Connectar Camí (Pas 2/2):</strong> Origen <strong>${srcName}</strong> triat! Ara toca l'escenari de <strong>DESTÍ</strong>`;
+        this.helperOverlay.innerHTML = `➡️ La fletxa surt de <strong>${srcName}</strong>. Ara toca la targeta on <strong>arriba</strong>.`;
       }
     } else if (this.tool === 'delete') {
       this.helperOverlay.className = 'graph-helper-banner mode-delete';
-      this.helperOverlay.innerHTML = '🗑️ <strong>Mode Esborrar:</strong> Toca una targeta d\'escenari o una fletxa per eliminar-la';
+      this.helperOverlay.innerHTML = '🗑️ Toca la targeta o la fletxa que vols esborrar.';
     } else {
       this.helperOverlay.className = 'graph-helper-banner mode-interact';
       const tip = this.options.allowToggleProps
-        ? '👆 Toca els botons <strong>SÍ / NO</strong> sota cada targeta per canviar què passa en aquell escenari!'
-        : '🔒 Situacions fixes en aquest nivell: usa <strong>🔗 Camí</strong> o els botons ràpids de sota per connectar escenaris!';
+        ? '👆 Toca <strong>SÍ</strong> o <strong>NO</strong> sota una targeta per canviar-la.'
+        : '➡️ Aquí només pots posar i treure fletxes. Fes servir els botons de sota.';
       this.helperOverlay.innerHTML = tip;
     }
   }
@@ -484,7 +484,7 @@ export class MultiverseGraph {
           'font-size': compact ? '14' : '11',
           'font-weight': '800'
         });
-        tText.textContent = '🎯 Avaluat aquí';
+        tText.textContent = '🎯 Mirem aquí';
         targetG.appendChild(tText);
         g.appendChild(targetG);
       }
@@ -598,7 +598,7 @@ export class MultiverseGraph {
 
         const shortWord = propsList.length === 1
           ? `${meta.emoji} ${meta.label}: ${isTrue ? 'SÍ' : 'NO'}`
-          : `${meta.emoji}${propName}:${isTrue ? 'SÍ' : 'NO'}`;
+          : `${meta.emoji}${this.options.showLetters ? `${propName}:` : ' '}${isTrue ? 'SÍ' : 'NO'}`;
 
         const pText = el('text', {
           x: pillW / 2,

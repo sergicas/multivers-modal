@@ -58,20 +58,20 @@
     <section id="tab-home" class="tab-panel active">
       <div class="hero-card">
         <div class="hero-content">
-          <div class="hero-tag">🌱 Curs-Joc Didàctic · Exemples Quotidians des de Zero!</div>
-          <h1>Aprèn Lògica Modal obrint les <span class="gradient-text">Portes del Possible</span>!</h1>
+          <div class="hero-tag">🌱 No cal que sàpigues res abans</div>
+          <h1>Què <span class="gradient-text">pot passar</span>? I què passarà <span class="gradient-text">segur</span>?</h1>
           <p class="hero-lead">
-            Res d'exemples estranys! Aprendràs des de zero amb situacions de cada dia (<strong>🌧️ si plou, ☂️ si agafes el paraigua o 🎉 si fem festa</strong>) fins a dominar què pot passar (<strong>◇ Possible</strong>) i què passarà segur (<strong>□ Necessari</strong>)!
+            Un joc per aprendre a pensar amb coses de cada dia: <strong>la pluja 🌧️, el paraigua ☂️ i una festa 🎉</strong>. D'això se'n diu <strong>lògica modal</strong>.
           </p>
           <div class="hero-actions">
-            <button class="btn btn-primary btn-lg" id="btn-start-adventure">🌱 Comença des de Zero (Missió 0)</button>
+            <button class="btn btn-primary btn-lg" id="btn-start-adventure">🌱 Comença la Missió 0</button>
             <button class="btn btn-secondary btn-lg" id="btn-open-lab">🧪 Obre el Laboratori</button>
           </div>
 
           <div class="krip-welcome-strip">
             <img src="assets/img/krip-mascot.jpg" alt="Krip, el gat guia" class="krip-avatar-sm" />
             <div class="krip-bubble-mini">
-              <strong>Krip diu:</strong> «Cada targeta és una situació que pot passar i cada fletxa és una porta oberta. Comença per la Missió 0!»
+              <strong>Krip diu:</strong> «Hola! Jo t'acompanyaré. La Missió 0 és molt curta. Hi anem?»
             </div>
           </div>
         </div>
@@ -80,21 +80,21 @@
           <div class="hero-banner-frame">
             <img src="assets/img/doors-scenarios.jpg" alt="Portes cap a diferents escenaris possibles" class="hero-img" />
             <div class="floating-chip chip-dia">◇ Pot passar</div>
-            <div class="floating-chip chip-box">□ Segur al 100%</div>
+            <div class="floating-chip chip-box">□ Segur</div>
           </div>
         </div>
       </div>
 
       <!-- Mapa ràpid de les 9 missions -->
       <div class="section-header-row">
-        <h2>🗺️ Ruta d'Aprenentatge Pas a Pas (Des de Zero!)</h2>
+        <h2>🗺️ Les missions</h2>
         <span class="progress-counter" id="home-missions-progress">0 / 9 completades</span>
       </div>
       <div class="missions-grid" id="home-missions-grid"></div>
 
       <!-- Vitrina de medalles desbloquejables -->
       <div class="section-header-row">
-        <h2>🏅 Vitrina de Medalles Quàntiques</h2>
+        <h2>🏅 Les teves medalles</h2>
         <span class="progress-counter" id="home-badges-progress">0 / 7 aconseguides</span>
       </div>
       <div class="badges-grid" id="home-badges-grid"></div>
@@ -141,7 +141,7 @@
         <!-- Columna dreta: Tauler interactiu del repte -->
         <div class="card workspace-card" id="mission-workspace">
           <div class="goal-banner">
-            <div class="goal-label">🎯 QUÈ HAS DE FER EN AQUEST EXERCICI?</div>
+            <div class="goal-label">🎯 QUÈ HAS DE FER?</div>
             <p id="mission-goal-text"></p>
             <div class="live-checklist" id="mission-checklist"></div>
             <div class="plain-catalan-strip" id="mission-catalan-strip"></div>
@@ -149,11 +149,11 @@
 
           <div class="toolbar-row mission-toolbar">
             <div class="tool-group" id="mission-tools">
-              <button class="tool-btn active" data-mtool="interact" title="Mou targetes i clica interruptors"><span class="tool-ico">👆</span> <span>Interactua</span></button>
-              <button class="tool-btn" data-mtool="portal" id="btn-mtool-portal" title="Toca un escenari d'origen i un de destí per obrir o tancar un camí"><span class="tool-ico">🔗</span> <span>Camí</span></button>
+              <button class="tool-btn active" data-mtool="interact" title="Toca SÍ o NO per canviar una targeta"><span class="tool-ico">👆</span> <span>Toca</span></button>
+              <button class="tool-btn" data-mtool="portal" id="btn-mtool-portal" title="Posa o treu una fletxa entre dues targetes"><span class="tool-ico">➡️</span> <span>Fletxa</span></button>
             </div>
             <div class="tool-group">
-              <button class="tool-btn accent-scan" id="btn-mission-scan" title="Analitza per què es compleix o falla la fórmula"><span class="tool-ico">⚡</span> <span>Explica'm<span class="wide-only"> per què</span></span></button>
+              <button class="tool-btn accent-scan" id="btn-mission-scan" title="T'explica què es compleix i què no"><span class="tool-ico">⚡</span> <span>Explica'm<span class="wide-only"> per què</span></span></button>
               <button class="tool-btn" id="btn-mission-hint"><span class="tool-ico">💡</span> <span>Pista</span></button>
               <button class="tool-btn" id="btn-mission-reset"><span class="tool-ico">↺</span> <span>Reinicia</span></button>
             </div>
@@ -165,21 +165,21 @@
           <div class="quick-controls-panel" id="mission-quick-controls"></div>
 
           <div class="legend-strip">
-            <span><strong>Significat:</strong></span>
+            <span><strong>Recorda:</strong></span>
             <span>🌧️ <code>p</code> = Plou</span>
             <span>☂️ <code>q</code> = Paraigua</span>
             <span>🎉 <code>r</code> = Festa</span>
-            <span class="legend-tip">🟢 ✓ = Compleix · 🔴 ✗ = Falla</span>
+            <span class="legend-tip">🟢 ✓ = Ja està · 🔴 ✗ = Encara no</span>
           </div>
 
           <div class="trace-box is-idle" id="mission-trace-box" aria-live="polite">
-            <div class="trace-title" id="mission-trace-title">Fórmula activa: <code id="mission-formula-chip"></code></div>
-            <div class="trace-body" id="mission-trace-body">Completa els passos de dalt i prem <strong>✅ Comprova la Resposta!</strong></div>
+            <div class="trace-title" id="mission-trace-title">👀 Aquí veuràs el resultat</div>
+            <div class="trace-body" id="mission-trace-body">Fes els passos i toca <strong>Comprova</strong>.</div>
           </div>
 
           <div class="mission-footer-actions">
-            <button class="btn btn-success btn-lg" id="btn-check-mission">✅ Comprova la Resposta!</button>
-            <button class="btn btn-primary btn-lg hidden" id="btn-next-mission">Següent Missió →</button>
+            <button class="btn btn-success btn-lg" id="btn-check-mission">✅ Comprova</button>
+            <button class="btn btn-primary btn-lg hidden" id="btn-next-mission">Missió següent →</button>
           </div>
         </div>
       </div>
@@ -275,8 +275,8 @@
     <!-- ==================== SECCIÓ 4: ARENA DE REPTES ==================== -->
     <section id="tab-arena" class="tab-panel">
       <div class="arena-mode-switcher">
-        <button class="arena-tab-btn active" data-amode="builder">🏗️ Constructor de Mons</button>
-        <button class="arena-tab-btn" data-amode="quiz">⚡ Quiz Quàntic Arcade</button>
+        <button class="arena-tab-btn active" data-amode="builder">🏗️ Construeix</button>
+        <button class="arena-tab-btn" data-amode="quiz">⚡ Preguntes</button>
       </div>
 
       <!-- Sub-mode A: Constructor de Mons -->
@@ -291,19 +291,19 @@
               <p id="builder-desc"></p>
             </div>
             <div class="target-formula-display">
-              <span>Objectiu a <strong id="builder-target-world">w₁</strong>:</span>
+              <span>Amb símbols, a <strong id="builder-target-world">🏠 Ara</strong>:</span>
               <code id="builder-formula">◇p</code>
             </div>
           </div>
 
           <div class="toolbar-row">
             <div class="tool-group">
-              <button class="tool-btn active" data-btool="interact">👆 Interruptors / Mou</button>
-              <button class="tool-btn" data-btool="portal">🔗 Connecta / Tanca Portal</button>
+              <button class="tool-btn active" data-btool="interact">👆 Toca</button>
+              <button class="tool-btn" data-btool="portal">➡️ Fletxa</button>
             </div>
             <div class="tool-group">
-              <button class="tool-btn accent-scan" id="btn-builder-scan">⚡ Escaneja w₁</button>
-              <button class="tool-btn" id="btn-builder-reset">↺ Reinicia Nivell</button>
+              <button class="tool-btn accent-scan" id="btn-builder-scan">⚡ Explica'm</button>
+              <button class="tool-btn" id="btn-builder-reset">↺ Reinicia</button>
             </div>
           </div>
 
@@ -312,9 +312,9 @@
 
           <div class="builder-feedback-row">
             <div class="trace-box compact" id="builder-feedback">
-              Modifica les proposicions o els portals i prem <strong>Verifica el Multivers!</strong>
+              Canvia les targetes o les fletxes i toca <strong>🚀 Comprova</strong>.
             </div>
-            <button class="btn btn-success btn-lg" id="btn-builder-verify">🚀 Verifica el Multivers!</button>
+            <button class="btn btn-success btn-lg" id="btn-builder-verify">🚀 Comprova</button>
           </div>
         </div>
       </div>
