@@ -1,13 +1,13 @@
 // Visor interactiu de Targetes d'Escenaris Possibles (Semàntica de Kripke clara i visual)
 import { PROP_META } from './logic-engine.js';
-import { sfx } from './sound.js';
+import { sfx, reducedMotion } from './sound.js';
 
 const CARD_THEMES = [
   { header: '#4f46e5', border: '#6366f1' },
-  { header: '#0891b2', border: '#06b6d4' },
+  { header: '#0e7490', border: '#06b6d4' },
   { header: '#db2777', border: '#ec4899' },
-  { header: '#d97706', border: '#f59e0b' },
-  { header: '#059669', border: '#10b981' }
+  { header: '#b45309', border: '#f59e0b' },
+  { header: '#047857', border: '#10b981' }
 ];
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -365,6 +365,7 @@ export class MultiverseGraph {
 
   animateLaserOrbs(scanState) {
     this.beamsLayer.innerHTML = '';
+    if (reducedMotion()) return;
     if (!scanState || !scanState.scannedEdges || scanState.scannedEdges.length === 0) return;
 
     scanState.scannedEdges.forEach((edge, idx) => {

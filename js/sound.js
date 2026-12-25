@@ -99,12 +99,16 @@ class SoundFX {
 
 export const sfx = new SoundFX();
 
+// Hi ha qui demana al telèfon o a l'ordinador que les coses no es moguin
+export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 // Sistema de confeti i espurnes còsmiques en Canvas.
 // Una sola animació per a tot el confeti: amb dues, cadascuna esborraria les espurnes de l'altra.
 let confettiParticles = [];
 let confettiFrame = null;
 
 export function launchConfetti(intensity = 70) {
+  if (reducedMotion()) return;
   let canvas = document.getElementById('fx-canvas');
   if (!canvas) {
     canvas = document.createElement('canvas');

@@ -11,7 +11,7 @@ export const RANKS = [
 ];
 
 export const BADGES = [
-  { id: 'zero_hero', icon: '🌱', name: 'Des de Zero!', desc: 'Fas servir bé les paraules NO, I, O.' },
+  { id: 'zero_hero', icon: '🌱', name: 'Des de Zero!', desc: 'Fas servir bé les paraules NO i I.' },
   { id: 'first_jump', icon: '🚪', name: 'Primera Porta', desc: 'Poses la teva primera fletxa.' },
   { id: 'diamond_radar', icon: '💎', name: 'Ull del Diamant', desc: 'Saps quan una cosa pot passar (◇).' },
   { id: 'cube_shield', icon: '🛡️', name: 'Seguretat Total', desc: 'Saps quan una cosa és segura (□).' },
@@ -66,7 +66,7 @@ export const MISSIONS = [
     getSteps(model, is) {
       return [
         {
-          ask: 'Ara fa sol. Toca el sol ☀️ i fes que plogui.',
+          ask: 'Ara no plou. Toca «☀️ No plou» i fes que plogui.',
           help: 'Toca el botó «☀️ No plou». Canviarà a «🌧️ Plou».',
           point: [{ world: 'w1', prop: 'p' }],
           done: is('p')
@@ -296,6 +296,7 @@ export const MISSIONS = [
         Segueix les fletxes. Si plou a <strong>totes</strong> les targetes, és <strong>segur</strong> que plourà.
       </div>
       <p>Si en una sola targeta no plou, ja no és segur.</p>
+      <p>I si plou a totes? Pot ploure i, a més, és segur!</p>
       <p>Compara'ls:</p>
       <ul class="story-list">
         <li>💎 <code>◇</code> <strong>Pot passar:</strong> n'hi ha prou amb <strong>una</strong> targeta.</li>
@@ -303,7 +304,7 @@ export const MISSIONS = [
       </ul>
       ${curious('I si no surt cap fletxa? Aleshores <code>□</code> sempre és cert, perquè no hi ha cap targeta que falli. És com la promesa del paraigua un dia que no plou!')}
     `,
-    phrase: 'Segur que plourà, i potser portaràs paraigua.',
+    phrase: 'Segur que plourà. Pots portar paraigua, però també pots no portar-ne.',
     formula: '□p ∧ ◇q ∧ ¬□q',
     model: {
       worlds: [
@@ -328,13 +329,13 @@ export const MISSIONS = [
         },
         both
           ? {
-            ask: 'Ara portes paraigua a totes dues tardes: això és segur, no «potser». Treu-lo d\'una.',
+            ask: 'Ara portes paraigua a totes dues tardes: pots portar-ne, però també és segur. Fes que no ho sigui: treu-lo d\'una.',
             help: 'Toca «☂️ Amb paraigua» en una de les dues tardes.',
             point: [{ world: 'w2', prop: 'q' }, { world: 'w3', prop: 'q' }],
             done: false
           }
           : {
-            ask: 'Potser portaràs paraigua i potser no: posa\'l només en una tarda.',
+            ask: 'Ara, el paraigua. Has de poder portar-ne i també no portar-ne: posa\'l només en una tarda.',
             help: 'Toca «🚫 Sense paraigua» a la Tarda A o a la Tarda B. Només en una!',
             point: [{ world: 'w2', prop: 'q' }, { world: 'w3', prop: 'q' }],
             done: is('◇q')
@@ -454,7 +455,7 @@ export const MISSIONS = [
         }
       ];
     },
-    win: 'Ara l\'única fletxa va a la Tarda, i allà plou 🌧️: és segur que plourà. I al Matí fa sol ☀️. Totes dues coses poden ser certes!'
+    win: 'Ara l\'única fletxa va a la Tarda, i allà plou 🌧️: és segur que plourà. I al Matí no plou ☀️. Totes dues coses poden ser certes!'
   },
   {
     id: 'm8',
@@ -547,9 +548,8 @@ export const BUILDER_CHALLENGES = [
     id: 'c3',
     title: 'Només amb fletxes',
     xp: 90,
-    phrase: 'Segur que plourà.',
-    formula: '□p ∧ ◇⊤',
-    formulaShow: '□p',
+    phrase: 'A la tarda pot ploure, i a més és segur.',
+    formula: '◇p ∧ □p',
     arrows: [['w1', 'w2'], ['w1', 'w3']],
     model: {
       worlds: [
@@ -569,7 +569,7 @@ export const BUILDER_CHALLENGES = [
           ? 'A la Tarda B no plou. Toca «✂️ Treu» a la fletxa que hi porta.'
           : 'A la Tarda A plou. Toca «➕ Posa» a la fletxa que hi porta.',
         point: [toRain ? { from: 'w1', to: 'w3' } : { from: 'w1', to: 'w2' }],
-        done: is('□p ∧ ◇⊤')
+        done: is('◇p ∧ □p')
       }];
     },
     win: 'Ara l\'única fletxa porta a una tarda amb pluja 🌧️. La Tarda B ja no compta, perquè no hi arriba cap fletxa.'
@@ -679,17 +679,17 @@ export const BUILDER_CHALLENGES = [
 export const EASY_QUIZ_BANK = [
   {
     id: 'k01',
-    q: 'Fa sol ☀️ i algú diu: «Plou». Com és la frase?',
+    q: 'Avui no plou ☀️, però algú diu: «Plou». Com és la frase?',
     options: ['Falsa.', 'Certa.', 'No es pot saber.'],
     correct: 0,
-    explain: 'No plou. Per això la frase «Plou» és falsa.'
+    explain: 'La frase diu que plou, i no és veritat. Per això és falsa.'
   },
   {
     id: 'k02',
     q: 'Quan és certa la frase «No plou»?',
-    options: ['Quan fa sol ☀️.', 'Quan plou 🌧️.', 'Sempre.'],
+    options: ['Quan «Plou» és falsa.', 'Quan «Plou» és certa.', 'Sempre.'],
     correct: 0,
-    explain: 'La paraula NO capgira la frase: «No plou» és certa quan «Plou» és falsa.'
+    explain: 'La paraula NO capgira la frase: si «Plou» és falsa, «No plou» és certa.'
   },
   {
     id: 'k03',
@@ -714,14 +714,14 @@ export const EASY_QUIZ_BANK = [
   },
   {
     id: 'k06',
-    q: 'Has promès: «Si plou, porto paraigua». Avui fa sol i no portes paraigua. Has trencat la promesa?',
-    options: ['No: avui no plou.', 'Sí: no portes paraigua.', 'Només si demà plou.'],
+    q: 'Has promès: «Si plou, porto paraigua». Avui no plou i no portes paraigua. Has trencat la promesa?',
+    options: ['No: la promesa no parlava d\'avui.', 'Sí: no portes paraigua.', 'Només si demà plou.'],
     correct: 0,
     explain: 'La promesa només parlava dels dies de pluja. Avui no plou!'
   },
   {
     id: 'k07',
-    q: 'Surten dues fletxes: una va a una tarda amb pluja 🌧️ i l\'altra a una tarda amb sol ☀️. Què pots dir?',
+    q: 'Surten dues fletxes: una va a una tarda amb pluja 🌧️ i l\'altra a una tarda sense pluja ☀️. Què pots dir?',
     options: ['Pot ploure, però no és segur.', 'Segur que plourà.', 'No pot ploure.'],
     correct: 0,
     explain: 'Hi ha una targeta amb pluja: pot ploure. Però n\'hi ha una altra sense: no és segur.'
@@ -735,7 +735,7 @@ export const EASY_QUIZ_BANK = [
   },
   {
     id: 'k09',
-    q: 'Surten dues fletxes, i totes dues van a tardes amb sol ☀️. Què pots dir?',
+    q: 'Surten dues fletxes, i totes dues van a tardes sense pluja ☀️. Què pots dir?',
     options: ['No pot ploure.', 'Pot ploure.', 'Segur que plourà.'],
     correct: 0,
     explain: 'Cap fletxa porta a una targeta amb pluja. Per això no pot ploure.'

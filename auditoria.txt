@@ -41,13 +41,13 @@
 
   <!-- Barra superior de navegació i progrés -->
   <header class="topbar">
-    <div class="brand" id="brand-home" role="button" tabindex="0">
-      <div class="brand-portal-icon">🌀</div>
-      <div>
+    <button type="button" class="brand" id="brand-home" aria-label="Multivers Modal: torna a l'inici">
+      <span class="brand-portal-icon" aria-hidden="true">🌀</span>
+      <span>
         <span class="brand-title">Multivers Modal</span>
         <span class="brand-sub">Acadèmia de Mons Possibles</span>
-      </div>
-    </div>
+      </span>
+    </button>
 
     <nav class="nav-tabs" aria-label="Seccions principals">
       <button class="nav-btn active" data-tab="home"><span class="nav-ico" aria-hidden="true">🏠</span> <span class="nav-lbl">Inici</span></button>
@@ -771,8 +771,15 @@ export function evaluateAllWorlds(ast, model) {
 }
 
 // Tradueix qualsevol fórmula modal (AST) a una frase entenedora en català planer per a principiants
-export function formulaToCatalan(ast, depth = 0) {
+export function formulaToCatalan(ast) {
   if (!ast) return '';
+  // Una peça composta va entre parèntesis: si no, p → (q ∧ r) i (p → q) ∧ r es llegirien igual
+  const part = (node) => {
+    const text = formulaToCatalan(node);
+    return ['AND', 'OR', 'IMP', 'IFF'].includes(node.type) ? `(${text})` : text;
+  };
+  // «a I b I c» no necessita parèntesis
+  const chain = (node, type) => (node.type === type ? [...chain(node.left, type), ...chain(node.right, type)] : [part(node)]);
   const propPhrase = {
     p: 'plou 🌧️',
     q: 'portes paraigua ☂️',
@@ -789,32 +796,32 @@ export function formulaToCatalan(ast, depth = 0) {
     case 'NOT': {
       if (ast.sub.type === 'PROP') {
         const negProp = {
-          p: 'NO plou (fa sol ☀️)',
+          p: 'NO plou',
           q: 'NO portes paraigua',
           r: 'NO fem festa'
         };
         return negProp[ast.sub.name] || `no passa ${ast.sub.name}`;
       }
       if (ast.sub.type === 'DIA') {
-        return `és IMPOSSIBLE (en cap escenari possible) que (${formulaToCatalan(ast.sub.sub, depth + 1)})`;
+        return `és IMPOSSIBLE (en cap escenari possible) que (${formulaToCatalan(ast.sub.sub)})`;
       }
       if (ast.sub.type === 'BOX') {
-        return `NO és segur al 100% (falla en algun escenari) que (${formulaToCatalan(ast.sub.sub, depth + 1)})`;
+        return `NO és segur al 100% (falla en algun escenari) que (${formulaToCatalan(ast.sub.sub)})`;
       }
-      return `NO es compleix que (${formulaToCatalan(ast.sub, depth + 1)})`;
+      return `NO es compleix que (${formulaToCatalan(ast.sub)})`;
     }
     case 'DIA':
-      return `és POSSIBLE (passa en almenys 1 escenari connectat) que [${formulaToCatalan(ast.sub, depth + 1)}]`;
+      return `és POSSIBLE (passa en almenys 1 escenari connectat) que [${formulaToCatalan(ast.sub)}]`;
     case 'BOX':
-      return `és SEGUR / NECESSARI (passa a tots els escenaris connectats) que [${formulaToCatalan(ast.sub, depth + 1)}]`;
+      return `és SEGUR / NECESSARI (passa a tots els escenaris connectats) que [${formulaToCatalan(ast.sub)}]`;
     case 'AND':
-      return `${formulaToCatalan(ast.left, depth + 1)} I ALHORA ${formulaToCatalan(ast.right, depth + 1)}`;
+      return chain(ast, 'AND').join(' I ALHORA ');
     case 'OR':
-      return `o bé ${formulaToCatalan(ast.left, depth + 1)}, O BÉ ${formulaToCatalan(ast.right, depth + 1)}`;
+      return `o bé ${chain(ast, 'OR').join(', O BÉ ')}`;
     case 'IMP':
-      return `SI ${formulaToCatalan(ast.left, depth + 1)}, ALESHORES ${formulaToCatalan(ast.right, depth + 1)}`;
+      return `SI ${part(ast.left)}, ALESHORES ${part(ast.right)}`;
     case 'IFF':
-      return `${formulaToCatalan(ast.left, depth + 1)} SI I NOMÉS SI ${formulaToCatalan(ast.right, depth + 1)}`;
+      return `${part(ast.left)} SI I NOMÉS SI ${part(ast.right)}`;
     default:
       return formatAST(ast);
   }
@@ -1106,7 +1113,7 @@ export function enforceFrameProperty(model, prop) {
 // Pràctica guiada de missions i reptes: una frase per fer certa, una sola instrucció cada vegada
 // i un dibuix on només es pot tocar el que serveix.
 import { parseFormula, evaluateAST } from './logic-engine.js';
-import { sfx } from './sound.js';
+import { sfx, reducedMotion } from './sound.js';
 
 // El text diu sempre com estan les coses ara: "No plou", i no pas "Plou: NO"
 const PROP_TEXT = {
@@ -1210,11 +1217,25 @@ class PracticeBoard {
       aria-label="${arrow.on ? 'Treu' : 'Posa'} la fletxa que surt de ${a} i arriba a ${b}">${arrow.on ? '✂️ Treu' : '➕ Posa'}</button>`;
   }
 
+  // El mateix dibuix de fletxes, explicat amb paraules per a qui fa servir un lector de pantalla
+  arrowsText() {
+    if (!this.arrows().length) return '';
+    const items = this.model.worlds.map(world => {
+      const targets = this.model.edges.filter(e => e.from === world.id)
+        .map(e => (e.to === world.id ? 'la mateixa targeta' : plainName(this.model.worlds.find(w => w.id === e.to))));
+      const text = !targets.length ? 'no en surt cap fletxa'
+        : targets.length === 1 ? `en surt una fletxa cap a ${targets[0]}` : `en surten fletxes cap a ${targets.join(' i ')}`;
+      return `<li>${plainName(world)}: ${text}.</li>`;
+    });
+    return `<ul class="sr-only" aria-label="Fletxes del dibuix">${items.join('')}</ul>`;
+  }
+
   render(is) {
     const focused = this.container.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
     this.container.innerHTML = `
       <svg class="pr-arrows" aria-hidden="true"></svg>
       ${this.model.worlds.map(w => this.cardHtml(w, is)).join('')}
+      ${this.arrowsText()}
       ${this.arrows().map(a => this.arrowButtonHtml(a)).join('')}`;
     this.drawArrows();
     if (focused) {
@@ -1392,11 +1413,11 @@ export class Practice {
   }
 
   finish() {
-    const { formula, formulaShow, phrase } = this.task;
+    const { formula, phrase } = this.task;
     this.$('.pr-task').classList.add('is-won');
     this.$('.pr-symbols').hidden = false;
     this.$('.pr-symbols p').innerHTML =
-      `<code>${formulaShow || formula}</code> es llegeix «${phrase}»<br><small>🌧️ <code>p</code> és «Plou», ☂️ <code>q</code> és «Portes paraigua» i 🎉 <code>r</code> és «Hi ha festa».</small>`;
+      `<code>${formula}</code> es llegeix «${phrase}»<br><small>🌧️ <code>p</code> és «Plou», ☂️ <code>q</code> és «Portes paraigua» i 🎉 <code>r</code> és «Hi ha festa».</small>`;
     this.act('help').hidden = true;
     this.act('next').hidden = false;
     this.onWin(this.task);
@@ -1406,8 +1427,7 @@ export class Practice {
 
   // Es mou només si allò que cal mirar ha quedat fora de la vista
   reveal(selector) {
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.$(selector).scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+    this.$(selector).scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
 }
 ```
@@ -1428,7 +1448,7 @@ export const RANKS = [
 ];
 
 export const BADGES = [
-  { id: 'zero_hero', icon: '🌱', name: 'Des de Zero!', desc: 'Fas servir bé les paraules NO, I, O.' },
+  { id: 'zero_hero', icon: '🌱', name: 'Des de Zero!', desc: 'Fas servir bé les paraules NO i I.' },
   { id: 'first_jump', icon: '🚪', name: 'Primera Porta', desc: 'Poses la teva primera fletxa.' },
   { id: 'diamond_radar', icon: '💎', name: 'Ull del Diamant', desc: 'Saps quan una cosa pot passar (◇).' },
   { id: 'cube_shield', icon: '🛡️', name: 'Seguretat Total', desc: 'Saps quan una cosa és segura (□).' },
@@ -1483,7 +1503,7 @@ export const MISSIONS = [
     getSteps(model, is) {
       return [
         {
-          ask: 'Ara fa sol. Toca el sol ☀️ i fes que plogui.',
+          ask: 'Ara no plou. Toca «☀️ No plou» i fes que plogui.',
           help: 'Toca el botó «☀️ No plou». Canviarà a «🌧️ Plou».',
           point: [{ world: 'w1', prop: 'p' }],
           done: is('p')
@@ -1713,6 +1733,7 @@ export const MISSIONS = [
         Segueix les fletxes. Si plou a <strong>totes</strong> les targetes, és <strong>segur</strong> que plourà.
       </div>
       <p>Si en una sola targeta no plou, ja no és segur.</p>
+      <p>I si plou a totes? Pot ploure i, a més, és segur!</p>
       <p>Compara'ls:</p>
       <ul class="story-list">
         <li>💎 <code>◇</code> <strong>Pot passar:</strong> n'hi ha prou amb <strong>una</strong> targeta.</li>
@@ -1720,7 +1741,7 @@ export const MISSIONS = [
       </ul>
       ${curious('I si no surt cap fletxa? Aleshores <code>□</code> sempre és cert, perquè no hi ha cap targeta que falli. És com la promesa del paraigua un dia que no plou!')}
     `,
-    phrase: 'Segur que plourà, i potser portaràs paraigua.',
+    phrase: 'Segur que plourà. Pots portar paraigua, però també pots no portar-ne.',
     formula: '□p ∧ ◇q ∧ ¬□q',
     model: {
       worlds: [
@@ -1745,13 +1766,13 @@ export const MISSIONS = [
         },
         both
           ? {
-            ask: 'Ara portes paraigua a totes dues tardes: això és segur, no «potser». Treu-lo d\'una.',
+            ask: 'Ara portes paraigua a totes dues tardes: pots portar-ne, però també és segur. Fes que no ho sigui: treu-lo d\'una.',
             help: 'Toca «☂️ Amb paraigua» en una de les dues tardes.',
             point: [{ world: 'w2', prop: 'q' }, { world: 'w3', prop: 'q' }],
             done: false
           }
           : {
-            ask: 'Potser portaràs paraigua i potser no: posa\'l només en una tarda.',
+            ask: 'Ara, el paraigua. Has de poder portar-ne i també no portar-ne: posa\'l només en una tarda.',
             help: 'Toca «🚫 Sense paraigua» a la Tarda A o a la Tarda B. Només en una!',
             point: [{ world: 'w2', prop: 'q' }, { world: 'w3', prop: 'q' }],
             done: is('◇q')
@@ -1871,7 +1892,7 @@ export const MISSIONS = [
         }
       ];
     },
-    win: 'Ara l\'única fletxa va a la Tarda, i allà plou 🌧️: és segur que plourà. I al Matí fa sol ☀️. Totes dues coses poden ser certes!'
+    win: 'Ara l\'única fletxa va a la Tarda, i allà plou 🌧️: és segur que plourà. I al Matí no plou ☀️. Totes dues coses poden ser certes!'
   },
   {
     id: 'm8',
@@ -1964,9 +1985,8 @@ export const BUILDER_CHALLENGES = [
     id: 'c3',
     title: 'Només amb fletxes',
     xp: 90,
-    phrase: 'Segur que plourà.',
-    formula: '□p ∧ ◇⊤',
-    formulaShow: '□p',
+    phrase: 'A la tarda pot ploure, i a més és segur.',
+    formula: '◇p ∧ □p',
     arrows: [['w1', 'w2'], ['w1', 'w3']],
     model: {
       worlds: [
@@ -1986,7 +2006,7 @@ export const BUILDER_CHALLENGES = [
           ? 'A la Tarda B no plou. Toca «✂️ Treu» a la fletxa que hi porta.'
           : 'A la Tarda A plou. Toca «➕ Posa» a la fletxa que hi porta.',
         point: [toRain ? { from: 'w1', to: 'w3' } : { from: 'w1', to: 'w2' }],
-        done: is('□p ∧ ◇⊤')
+        done: is('◇p ∧ □p')
       }];
     },
     win: 'Ara l\'única fletxa porta a una tarda amb pluja 🌧️. La Tarda B ja no compta, perquè no hi arriba cap fletxa.'
@@ -2096,17 +2116,17 @@ export const BUILDER_CHALLENGES = [
 export const EASY_QUIZ_BANK = [
   {
     id: 'k01',
-    q: 'Fa sol ☀️ i algú diu: «Plou». Com és la frase?',
+    q: 'Avui no plou ☀️, però algú diu: «Plou». Com és la frase?',
     options: ['Falsa.', 'Certa.', 'No es pot saber.'],
     correct: 0,
-    explain: 'No plou. Per això la frase «Plou» és falsa.'
+    explain: 'La frase diu que plou, i no és veritat. Per això és falsa.'
   },
   {
     id: 'k02',
     q: 'Quan és certa la frase «No plou»?',
-    options: ['Quan fa sol ☀️.', 'Quan plou 🌧️.', 'Sempre.'],
+    options: ['Quan «Plou» és falsa.', 'Quan «Plou» és certa.', 'Sempre.'],
     correct: 0,
-    explain: 'La paraula NO capgira la frase: «No plou» és certa quan «Plou» és falsa.'
+    explain: 'La paraula NO capgira la frase: si «Plou» és falsa, «No plou» és certa.'
   },
   {
     id: 'k03',
@@ -2131,14 +2151,14 @@ export const EASY_QUIZ_BANK = [
   },
   {
     id: 'k06',
-    q: 'Has promès: «Si plou, porto paraigua». Avui fa sol i no portes paraigua. Has trencat la promesa?',
-    options: ['No: avui no plou.', 'Sí: no portes paraigua.', 'Només si demà plou.'],
+    q: 'Has promès: «Si plou, porto paraigua». Avui no plou i no portes paraigua. Has trencat la promesa?',
+    options: ['No: la promesa no parlava d\'avui.', 'Sí: no portes paraigua.', 'Només si demà plou.'],
     correct: 0,
     explain: 'La promesa només parlava dels dies de pluja. Avui no plou!'
   },
   {
     id: 'k07',
-    q: 'Surten dues fletxes: una va a una tarda amb pluja 🌧️ i l\'altra a una tarda amb sol ☀️. Què pots dir?',
+    q: 'Surten dues fletxes: una va a una tarda amb pluja 🌧️ i l\'altra a una tarda sense pluja ☀️. Què pots dir?',
     options: ['Pot ploure, però no és segur.', 'Segur que plourà.', 'No pot ploure.'],
     correct: 0,
     explain: 'Hi ha una targeta amb pluja: pot ploure. Però n\'hi ha una altra sense: no és segur.'
@@ -2152,7 +2172,7 @@ export const EASY_QUIZ_BANK = [
   },
   {
     id: 'k09',
-    q: 'Surten dues fletxes, i totes dues van a tardes amb sol ☀️. Què pots dir?',
+    q: 'Surten dues fletxes, i totes dues van a tardes sense pluja ☀️. Què pots dir?',
     options: ['No pot ploure.', 'Pot ploure.', 'Segur que plourà.'],
     correct: 0,
     explain: 'Cap fletxa porta a una targeta amb pluja. Per això no pot ploure.'
@@ -2661,14 +2681,14 @@ export const LAB_PRESETS = [
 ```javascript
 // Visor interactiu de Targetes d'Escenaris Possibles (Semàntica de Kripke clara i visual)
 import { PROP_META } from './logic-engine.js';
-import { sfx } from './sound.js';
+import { sfx, reducedMotion } from './sound.js';
 
 const CARD_THEMES = [
   { header: '#4f46e5', border: '#6366f1' },
-  { header: '#0891b2', border: '#06b6d4' },
+  { header: '#0e7490', border: '#06b6d4' },
   { header: '#db2777', border: '#ec4899' },
-  { header: '#d97706', border: '#f59e0b' },
-  { header: '#059669', border: '#10b981' }
+  { header: '#b45309', border: '#f59e0b' },
+  { header: '#047857', border: '#10b981' }
 ];
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -3026,6 +3046,7 @@ export class MultiverseGraph {
 
   animateLaserOrbs(scanState) {
     this.beamsLayer.innerHTML = '';
+    if (reducedMotion()) return;
     if (!scanState || !scanState.scannedEdges || scanState.scannedEdges.length === 0) return;
 
     scanState.scannedEdges.forEach((edge, idx) => {
@@ -3872,6 +3893,7 @@ function initLabSection() {
 function refreshLabEvaluation(animateRay = false) {
   const inputStr = document.getElementById('lab-formula-input').value;
   const errEl = document.getElementById('lab-formula-error');
+  labGraph.clearScan(); // les fletxes ressaltades eren de la fórmula o la targeta d'abans
 
   try {
     currentLabAST = parseFormula(inputStr);
@@ -4256,7 +4278,7 @@ function renderZeroSimulator() {
       sym: '¬p',
       name: 'Negació ("NO plou")',
       val: !zeroP,
-      why: !zeroP ? 'Fa sol! Com que p és fals, ¬p és CERT!' : 'Està plovent! Com que p és cert, ¬p és FALS.'
+      why: !zeroP ? 'No plou! Com que p és fals, ¬p és CERT!' : 'Està plovent! Com que p és cert, ¬p és FALS.'
     },
     {
       sym: 'p ∧ q',
@@ -4407,12 +4429,16 @@ class SoundFX {
 
 export const sfx = new SoundFX();
 
+// Hi ha qui demana al telèfon o a l'ordinador que les coses no es moguin
+export const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 // Sistema de confeti i espurnes còsmiques en Canvas.
 // Una sola animació per a tot el confeti: amb dues, cadascuna esborraria les espurnes de l'altra.
 let confettiParticles = [];
 let confettiFrame = null;
 
 export function launchConfetti(intensity = 70) {
+  if (reducedMotion()) return;
   let canvas = document.getElementById('fx-canvas');
   if (!canvas) {
     canvas = document.createElement('canvas');
@@ -4649,6 +4675,11 @@ code {
   display: flex;
   align-items: center;
   gap: 11px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
   cursor: pointer;
   user-select: none;
 }
@@ -4707,7 +4738,7 @@ code {
 
 .nav-btn.active {
   color: #ffffff;
-  background: linear-gradient(135deg, #6366f1, #06b6d4);
+  background: linear-gradient(135deg, #4f46e5, #0e7490);
   box-shadow: 0 6px 16px rgba(99, 102, 241, 0.3);
 }
 
@@ -4821,7 +4852,7 @@ code {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #6366f1, #ec4899);
+  background: linear-gradient(135deg, #4f46e5, #db2777);
   color: #ffffff;
   box-shadow: 0 8px 20px rgba(99, 102, 241, 0.28);
 }
@@ -4833,13 +4864,13 @@ code {
 }
 
 .btn-success {
-  background: linear-gradient(135deg, #10b981, #059669);
+  background: linear-gradient(135deg, #047857, #065f46);
   color: #ffffff;
   box-shadow: 0 8px 20px rgba(16, 185, 129, 0.28);
 }
 
 .btn-scan {
-  background: linear-gradient(135deg, #06b6d4, #4f46e5);
+  background: linear-gradient(135deg, #0e7490, #4f46e5);
   color: #ffffff;
   padding: 10px 18px;
   font-size: 0.95rem;
@@ -5129,7 +5160,7 @@ code {
 }
 
 .step-pill.active {
-  background: linear-gradient(135deg, #6366f1, #ec4899);
+  background: linear-gradient(135deg, #4f46e5, #db2777);
   color: #ffffff;
   border-color: transparent;
   box-shadow: 0 4px 14px rgba(99, 102, 241, 0.28);
@@ -5423,6 +5454,18 @@ code {
   margin: 16px auto;
 }
 
+/* Només per a lectors de pantalla */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .pr-arrows {
   position: absolute;
   inset: 0;
@@ -5537,8 +5580,12 @@ code {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
   .is-pointed {
-    animation: none;
     box-shadow: 0 0 0 4px rgba(234, 88, 12, 0.4);
   }
 }
@@ -6026,7 +6073,7 @@ code {
 }
 
 .sys-chip {
-  background: linear-gradient(135deg, #06b6d4, #6366f1);
+  background: linear-gradient(135deg, #0e7490, #4f46e5);
   color: #ffffff;
   font-family: var(--font-display);
   font-weight: 700;
@@ -6089,7 +6136,7 @@ code {
 }
 
 .arena-tab-btn.active {
-  background: linear-gradient(135deg, #f59e0b, #ec4899);
+  background: linear-gradient(135deg, #b45309, #db2777);
   color: #ffffff;
   border-color: transparent;
   box-shadow: 0 5px 16px rgba(245, 158, 11, 0.28);

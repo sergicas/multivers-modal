@@ -304,8 +304,15 @@ export function evaluateAllWorlds(ast, model) {
 }
 
 // Tradueix qualsevol fórmula modal (AST) a una frase entenedora en català planer per a principiants
-export function formulaToCatalan(ast, depth = 0) {
+export function formulaToCatalan(ast) {
   if (!ast) return '';
+  // Una peça composta va entre parèntesis: si no, p → (q ∧ r) i (p → q) ∧ r es llegirien igual
+  const part = (node) => {
+    const text = formulaToCatalan(node);
+    return ['AND', 'OR', 'IMP', 'IFF'].includes(node.type) ? `(${text})` : text;
+  };
+  // «a I b I c» no necessita parèntesis
+  const chain = (node, type) => (node.type === type ? [...chain(node.left, type), ...chain(node.right, type)] : [part(node)]);
   const propPhrase = {
     p: 'plou 🌧️',
     q: 'portes paraigua ☂️',
@@ -322,32 +329,32 @@ export function formulaToCatalan(ast, depth = 0) {
     case 'NOT': {
       if (ast.sub.type === 'PROP') {
         const negProp = {
-          p: 'NO plou (fa sol ☀️)',
+          p: 'NO plou',
           q: 'NO portes paraigua',
           r: 'NO fem festa'
         };
         return negProp[ast.sub.name] || `no passa ${ast.sub.name}`;
       }
       if (ast.sub.type === 'DIA') {
-        return `és IMPOSSIBLE (en cap escenari possible) que (${formulaToCatalan(ast.sub.sub, depth + 1)})`;
+        return `és IMPOSSIBLE (en cap escenari possible) que (${formulaToCatalan(ast.sub.sub)})`;
       }
       if (ast.sub.type === 'BOX') {
-        return `NO és segur al 100% (falla en algun escenari) que (${formulaToCatalan(ast.sub.sub, depth + 1)})`;
+        return `NO és segur al 100% (falla en algun escenari) que (${formulaToCatalan(ast.sub.sub)})`;
       }
-      return `NO es compleix que (${formulaToCatalan(ast.sub, depth + 1)})`;
+      return `NO es compleix que (${formulaToCatalan(ast.sub)})`;
     }
     case 'DIA':
-      return `és POSSIBLE (passa en almenys 1 escenari connectat) que [${formulaToCatalan(ast.sub, depth + 1)}]`;
+      return `és POSSIBLE (passa en almenys 1 escenari connectat) que [${formulaToCatalan(ast.sub)}]`;
     case 'BOX':
-      return `és SEGUR / NECESSARI (passa a tots els escenaris connectats) que [${formulaToCatalan(ast.sub, depth + 1)}]`;
+      return `és SEGUR / NECESSARI (passa a tots els escenaris connectats) que [${formulaToCatalan(ast.sub)}]`;
     case 'AND':
-      return `${formulaToCatalan(ast.left, depth + 1)} I ALHORA ${formulaToCatalan(ast.right, depth + 1)}`;
+      return chain(ast, 'AND').join(' I ALHORA ');
     case 'OR':
-      return `o bé ${formulaToCatalan(ast.left, depth + 1)}, O BÉ ${formulaToCatalan(ast.right, depth + 1)}`;
+      return `o bé ${chain(ast, 'OR').join(', O BÉ ')}`;
     case 'IMP':
-      return `SI ${formulaToCatalan(ast.left, depth + 1)}, ALESHORES ${formulaToCatalan(ast.right, depth + 1)}`;
+      return `SI ${part(ast.left)}, ALESHORES ${part(ast.right)}`;
     case 'IFF':
-      return `${formulaToCatalan(ast.left, depth + 1)} SI I NOMÉS SI ${formulaToCatalan(ast.right, depth + 1)}`;
+      return `${part(ast.left)} SI I NOMÉS SI ${part(ast.right)}`;
     default:
       return formatAST(ast);
   }

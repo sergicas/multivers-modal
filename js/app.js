@@ -444,6 +444,7 @@ function initLabSection() {
 function refreshLabEvaluation(animateRay = false) {
   const inputStr = document.getElementById('lab-formula-input').value;
   const errEl = document.getElementById('lab-formula-error');
+  labGraph.clearScan(); // les fletxes ressaltades eren de la fórmula o la targeta d'abans
 
   try {
     currentLabAST = parseFormula(inputStr);
@@ -828,7 +829,7 @@ function renderZeroSimulator() {
       sym: '¬p',
       name: 'Negació ("NO plou")',
       val: !zeroP,
-      why: !zeroP ? 'Fa sol! Com que p és fals, ¬p és CERT!' : 'Està plovent! Com que p és cert, ¬p és FALS.'
+      why: !zeroP ? 'No plou! Com que p és fals, ¬p és CERT!' : 'Està plovent! Com que p és cert, ¬p és FALS.'
     },
     {
       sym: 'p ∧ q',

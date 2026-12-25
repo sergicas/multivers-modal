@@ -1,7 +1,7 @@
 // Pràctica guiada de missions i reptes: una frase per fer certa, una sola instrucció cada vegada
 // i un dibuix on només es pot tocar el que serveix.
 import { parseFormula, evaluateAST } from './logic-engine.js';
-import { sfx } from './sound.js';
+import { sfx, reducedMotion } from './sound.js';
 
 // El text diu sempre com estan les coses ara: "No plou", i no pas "Plou: NO"
 const PROP_TEXT = {
@@ -105,11 +105,25 @@ class PracticeBoard {
       aria-label="${arrow.on ? 'Treu' : 'Posa'} la fletxa que surt de ${a} i arriba a ${b}">${arrow.on ? '✂️ Treu' : '➕ Posa'}</button>`;
   }
 
+  // El mateix dibuix de fletxes, explicat amb paraules per a qui fa servir un lector de pantalla
+  arrowsText() {
+    if (!this.arrows().length) return '';
+    const items = this.model.worlds.map(world => {
+      const targets = this.model.edges.filter(e => e.from === world.id)
+        .map(e => (e.to === world.id ? 'la mateixa targeta' : plainName(this.model.worlds.find(w => w.id === e.to))));
+      const text = !targets.length ? 'no en surt cap fletxa'
+        : targets.length === 1 ? `en surt una fletxa cap a ${targets[0]}` : `en surten fletxes cap a ${targets.join(' i ')}`;
+      return `<li>${plainName(world)}: ${text}.</li>`;
+    });
+    return `<ul class="sr-only" aria-label="Fletxes del dibuix">${items.join('')}</ul>`;
+  }
+
   render(is) {
     const focused = this.container.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
     this.container.innerHTML = `
       <svg class="pr-arrows" aria-hidden="true"></svg>
       ${this.model.worlds.map(w => this.cardHtml(w, is)).join('')}
+      ${this.arrowsText()}
       ${this.arrows().map(a => this.arrowButtonHtml(a)).join('')}`;
     this.drawArrows();
     if (focused) {
@@ -287,11 +301,11 @@ export class Practice {
   }
 
   finish() {
-    const { formula, formulaShow, phrase } = this.task;
+    const { formula, phrase } = this.task;
     this.$('.pr-task').classList.add('is-won');
     this.$('.pr-symbols').hidden = false;
     this.$('.pr-symbols p').innerHTML =
-      `<code>${formulaShow || formula}</code> es llegeix «${phrase}»<br><small>🌧️ <code>p</code> és «Plou», ☂️ <code>q</code> és «Portes paraigua» i 🎉 <code>r</code> és «Hi ha festa».</small>`;
+      `<code>${formula}</code> es llegeix «${phrase}»<br><small>🌧️ <code>p</code> és «Plou», ☂️ <code>q</code> és «Portes paraigua» i 🎉 <code>r</code> és «Hi ha festa».</small>`;
     this.act('help').hidden = true;
     this.act('next').hidden = false;
     this.onWin(this.task);
@@ -301,7 +315,6 @@ export class Practice {
 
   // Es mou només si allò que cal mirar ha quedat fora de la vista
   reveal(selector) {
-    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.$(selector).scrollIntoView({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' });
+    this.$(selector).scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
 }
