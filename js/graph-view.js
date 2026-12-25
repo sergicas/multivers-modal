@@ -30,7 +30,6 @@ export class MultiverseGraph {
       allowToggleProps: true,
       allowEditPortals: true,
       activeProps: ['p', 'q', 'r'],
-      targetWorlds: null,
       onChange: () => {},
       onSelectWorld: () => {},
       ...options
@@ -166,8 +165,13 @@ export class MultiverseGraph {
       const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
       const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
       const spanX = Math.max(...xs) - Math.min(...xs);
-      const factorX = spanX > 360 ? 0.66 : 0.72;
       const factorY = 1.24;
+      // Acosta les targetes tant com es pugui sense que els botons de sota es toquin
+      const box = this.getCardBox();
+      const minGap = this.model.worlds.flatMap((a, i) => this.model.worlds.slice(i + 1)
+        .filter(b => a.x !== b.x && Math.abs(a.y - b.y) * factorY < box.h)
+        .map(b => box.w / Math.abs(a.x - b.x)));
+      const factorX = Math.min(1, Math.max(spanX > 360 ? 0.66 : 0.72, ...minGap));
       this.model.worlds.forEach(w => {
         w.x = Math.round(cx + (w.x - cx) * factorX);
         w.y = Math.round(cy + (w.y - cy) * factorY);
@@ -229,9 +233,19 @@ export class MultiverseGraph {
     return { propsList, pillW, pillH, gap, totalW, compact };
   }
 
+  // Espai que ocupa una targeta amb els botons de sota i una mica d'aire
+  getCardBox() {
+    const card = this.getCardSize();
+    const { totalW, pillH } = this.getPillsMetrics();
+    return { w: Math.max(card.w, totalW) + 10, h: card.h + 9 + pillH + 14 };
+  }
+
   computeDynamicViewBox() {
     if (!this.isCompactScreen() || this.model.worlds.length === 0) {
-      return { x: 0, y: 0, w: this.options.width, h: this.options.height };
+      // Si hi ha targetes més avall del dibuix, s'allarga perquè es vegin
+      const { h } = this.getCardBox();
+      const lowest = Math.max(0, ...this.model.worlds.map(w => w.y));
+      return { x: 0, y: 0, w: this.options.width, h: Math.max(this.options.height, Math.round(lowest + h * 0.75)) };
     }
 
     const card = this.getCardSize();
@@ -245,12 +259,9 @@ export class MultiverseGraph {
 
     for (const w of this.model.worlds) {
       const hasSelfLoop = this.model.edges.some(e => e.from === w.id && e.to === w.id);
-      const isTarget = this.options.targetWorlds && this.options.targetWorlds.includes(w.id);
 
       let topPad = card.halfH + 22;
-      if (hasSelfLoop && isTarget) topPad = card.halfH + 84;
-      else if (hasSelfLoop) topPad = card.halfH + 62;
-      else if (isTarget) topPad = card.halfH + 46;
+      if (hasSelfLoop) topPad = card.halfH + 62;
 
       const bottomPad = card.halfH + 12 + pillH + 16;
 
@@ -263,8 +274,8 @@ export class MultiverseGraph {
     let boxW = maxX - minX;
     let boxH = maxY - minY;
 
-    const minW = this.options.targetWorlds ? 300 : 390;
-    const minH = this.options.targetWorlds ? 245 : 320;
+    const minW = 390;
+    const minH = 320;
 
     if (boxW < minW) {
       minX -= (minW - boxW) / 2;
@@ -281,6 +292,30 @@ export class MultiverseGraph {
       w: Math.round(boxW),
       h: Math.round(boxH)
     };
+  }
+
+  // Lloc per a una targeta nova sense tapar les altres (targeta + botons de sota).
+  // Si el dibuix és ple, la posa més avall.
+  findFreeSpot() {
+    const card = this.getCardSize();
+    const { pillH } = this.getPillsMetrics();
+    const { w: boxW, h: boxH } = this.getCardBox();
+    const { width, height } = this.options;
+    const lastInside = height - card.halfH - pillH - 14;
+    const overlap = (x, y) => this.model.worlds.reduce((sum, w) =>
+      sum + Math.max(0, boxW - Math.abs(w.x - x)) * Math.max(0, boxH - Math.abs(w.y - y)), 0);
+    const nearest = (x, y) => Math.min(...this.model.worlds.map(w => Math.hypot(w.x - x, w.y - y)));
+
+    let best = null;
+    for (let x = Math.ceil(boxW / 2); x <= width - boxW / 2; x += 10) {
+      for (let y = card.halfH + 20; y <= lastInside + 2 * boxH; y += 10) {
+        // Primer, que no en tapi cap; després, que quedi dins del dibuix i a prop de les altres
+        const cost = [overlap(x, y), Math.max(0, y - lastInside), nearest(x, y)];
+        const diff = best ? cost.map((c, i) => c - best.cost[i]).find(d => d !== 0) : -1;
+        if (diff < 0) best = { x, y, cost };
+      }
+    }
+    return { x: best.x, y: best.y };
   }
 
   // Punt on un segment des del centre d'una targeta rectangular surt pel seu contorn
@@ -450,8 +485,7 @@ export class MultiverseGraph {
       const isSelected = this.selectedWorldId === world.id;
       const isPortalSource = this.portalSourceId === world.id;
 
-      const isTargetWorld = !this.options.targetWorlds || this.options.targetWorlds.includes(world.id);
-      const truth = (this.truthMap && isTargetWorld) ? this.truthMap[world.id] : null;
+      const truth = this.truthMap ? this.truthMap[world.id] : null;
       const { propsList, pillW, pillH, gap, totalW } = pillsInfo;
 
       const g = el('g', {
@@ -459,35 +493,6 @@ export class MultiverseGraph {
         class: `world-node ${isSelected ? 'is-selected' : ''} ${isPortalSource ? 'is-portal-source' : ''}`,
         'data-id': world.id
       });
-
-      // Etiqueta "🎯 Des d'aquí mirem" a sobre de l'escenari objectiu
-      if (this.options.targetWorlds && this.options.targetWorlds.includes(world.id)) {
-        const hasSelfLoop = this.model.edges.some(e => e.from === world.id && e.to === world.id);
-        const tagY = hasSelfLoop ? -(card.halfH + 56) : -(card.halfH + 22);
-        const tagW = compact ? 124 : 98;
-        const tagH = compact ? 27 : 21;
-        const targetG = el('g', { transform: `translate(0, ${tagY})` });
-        targetG.appendChild(el('rect', {
-          x: -tagW / 2,
-          y: -tagH / 2,
-          width: tagW,
-          height: tagH,
-          rx: tagH / 2,
-          fill: '#fef3c7',
-          stroke: '#f59e0b',
-          'stroke-width': '2'
-        }));
-        const tText = el('text', {
-          y: compact ? 5 : 3.8,
-          'text-anchor': 'middle',
-          fill: '#b45309',
-          'font-size': compact ? '14' : '11',
-          'font-weight': '800'
-        });
-        tText.textContent = '🎯 Mirem aquí';
-        targetG.appendChild(tText);
-        g.appendChild(targetG);
-      }
 
       // Marc de selecció o d'origen de camí
       if (isSelected || isPortalSource) {

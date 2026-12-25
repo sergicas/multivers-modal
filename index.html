@@ -31,8 +31,8 @@
     </div>
 
     <nav class="nav-tabs" aria-label="Seccions principals">
-      <button class="nav-btn active" data-tab="home"><span class="nav-ico" aria-hidden="true">🏠</span> <span class="nav-lbl">Base</span></button>
-      <button class="nav-btn" data-tab="adventure"><span class="nav-ico" aria-hidden="true">🗺️</span> <span class="nav-lbl">Aventura</span></button>
+      <button class="nav-btn active" data-tab="home"><span class="nav-ico" aria-hidden="true">🏠</span> <span class="nav-lbl">Inici</span></button>
+      <button class="nav-btn" data-tab="adventure"><span class="nav-ico" aria-hidden="true">🗺️</span> <span class="nav-lbl">Missions</span></button>
       <button class="nav-btn" data-tab="lab"><span class="nav-ico" aria-hidden="true">🧪</span> <span class="nav-lbl">Laboratori</span></button>
       <button class="nav-btn" data-tab="arena"><span class="nav-ico" aria-hidden="true">🎮</span> <span class="nav-lbl">Reptes</span></button>
       <button class="nav-btn" data-tab="grimoire"><span class="nav-ico" aria-hidden="true">📖</span> <span class="nav-lbl">Grimori</span></button>
@@ -65,13 +65,12 @@
           </p>
           <div class="hero-actions">
             <button class="btn btn-primary btn-lg" id="btn-start-adventure">🌱 Comença la Missió 0</button>
-            <button class="btn btn-secondary btn-lg" id="btn-open-lab">🧪 Obre el Laboratori</button>
           </div>
 
           <div class="krip-welcome-strip">
             <img src="assets/img/krip-mascot.jpg" alt="Krip, el gat guia" class="krip-avatar-sm" />
             <div class="krip-bubble-mini">
-              <strong>Krip diu:</strong> «Hola! Jo t'acompanyaré. La Missió 0 és molt curta. Hi anem?»
+              <strong>Krip diu:</strong> «Hola! Jo t'acompanyaré. Les missions són molt curtes. Hi anem?»
             </div>
           </div>
         </div>
@@ -138,55 +137,14 @@
           </div>
         </div>
 
-        <!-- Columna dreta: Tauler interactiu del repte -->
-        <div class="card workspace-card" id="mission-workspace">
-          <div class="goal-banner">
-            <div class="goal-label">🎯 QUÈ HAS DE FER?</div>
-            <p id="mission-goal-text"></p>
-            <div class="live-checklist" id="mission-checklist"></div>
-            <div class="plain-catalan-strip" id="mission-catalan-strip"></div>
-          </div>
-
-          <div class="toolbar-row mission-toolbar">
-            <div class="tool-group" id="mission-tools">
-              <button class="tool-btn active" data-mtool="interact" title="Toca SÍ o NO per canviar una targeta"><span class="tool-ico">👆</span> <span>Toca</span></button>
-              <button class="tool-btn" data-mtool="portal" id="btn-mtool-portal" title="Posa o treu una fletxa entre dues targetes"><span class="tool-ico">➡️</span> <span>Fletxa</span></button>
-            </div>
-            <div class="tool-group">
-              <button class="tool-btn accent-scan" id="btn-mission-scan" title="T'explica què es compleix i què no"><span class="tool-ico">⚡</span> <span>Explica'm<span class="wide-only"> per què</span></span></button>
-              <button class="tool-btn" id="btn-mission-hint"><span class="tool-ico">💡</span> <span>Pista</span></button>
-              <button class="tool-btn" id="btn-mission-reset"><span class="tool-ico">↺</span> <span>Reinicia</span></button>
-            </div>
-          </div>
-
-          <div class="graph-stage" id="mission-graph-container"></div>
-
-          <!-- Comandaments ràpids d'un sol toc (ideal per a mòbil i principiants!) -->
-          <div class="quick-controls-panel" id="mission-quick-controls"></div>
-
-          <div class="legend-strip">
-            <span><strong>Recorda:</strong></span>
-            <span>🌧️ <code>p</code> = Plou</span>
-            <span>☂️ <code>q</code> = Paraigua</span>
-            <span>🎉 <code>r</code> = Festa</span>
-            <span class="legend-tip">🟢 ✓ = Ja està · 🔴 ✗ = Encara no</span>
-          </div>
-
-          <div class="trace-box is-idle" id="mission-trace-box" aria-live="polite">
-            <div class="trace-title" id="mission-trace-title">👀 Aquí veuràs el resultat</div>
-            <div class="trace-body" id="mission-trace-body">Fes els passos i toca <strong>Comprova</strong>.</div>
-          </div>
-
-          <div class="mission-footer-actions">
-            <button class="btn btn-success btn-lg" id="btn-check-mission">✅ Comprova</button>
-            <button class="btn btn-primary btn-lg hidden" id="btn-next-mission">Missió següent →</button>
-          </div>
-        </div>
+        <!-- Columna dreta: la pràctica (la dibuixa js/practice.js) -->
+        <div class="card workspace-card" id="mission-practice"></div>
       </div>
     </section>
 
     <!-- ==================== SECCIÓ 3: LABORATORI DEL MULTIVERS ==================== -->
     <section id="tab-lab" class="tab-panel">
+      <p class="advanced-note">🤓 <strong>El Laboratori és per a experts.</strong> Hi ha símbols i paraules difícils. Si encara no has acabat les missions, <button type="button" class="link-btn" data-goto="adventure">torna-hi primer</button>.</p>
       <div class="lab-layout">
         <!-- Panell principal del graf -->
         <div class="card lab-main-card">
@@ -283,40 +241,7 @@
       <div id="arena-builder" class="arena-subpanel active">
         <div class="builder-picker" id="builder-level-Bar"></div>
 
-        <div class="card builder-card">
-          <div class="builder-header">
-            <div>
-              <span class="diff-chip" id="builder-diff">Fàcil</span>
-              <h2 id="builder-title">Repte</h2>
-              <p id="builder-desc"></p>
-            </div>
-            <div class="target-formula-display">
-              <span>Amb símbols, a <strong id="builder-target-world">🏠 Ara</strong>:</span>
-              <code id="builder-formula">◇p</code>
-            </div>
-          </div>
-
-          <div class="toolbar-row">
-            <div class="tool-group">
-              <button class="tool-btn active" data-btool="interact">👆 Toca</button>
-              <button class="tool-btn" data-btool="portal">➡️ Fletxa</button>
-            </div>
-            <div class="tool-group">
-              <button class="tool-btn accent-scan" id="btn-builder-scan">⚡ Explica'm</button>
-              <button class="tool-btn" id="btn-builder-reset">↺ Reinicia</button>
-            </div>
-          </div>
-
-          <div class="graph-stage" id="builder-graph-container"></div>
-          <div class="quick-controls-panel" id="builder-quick-controls"></div>
-
-          <div class="builder-feedback-row">
-            <div class="trace-box compact" id="builder-feedback">
-              Canvia les targetes o les fletxes i toca <strong>🚀 Comprova</strong>.
-            </div>
-            <button class="btn btn-success btn-lg" id="btn-builder-verify">🚀 Comprova</button>
-          </div>
-        </div>
+        <div class="card" id="builder-practice"></div>
       </div>
 
       <!-- Sub-mode B: Quiz Quàntic Arcade -->
@@ -325,12 +250,12 @@
           <!-- Pantalla inicial del Quiz -->
           <div id="quiz-lobby" class="quiz-lobby">
             <img src="assets/img/krip-mascot.jpg" alt="Krip" class="krip-avatar-lg" />
-            <h2>⚡ Contra-Rellotge Quàntic!</h2>
-            <p> posa a prova els teus reflexos modals! Encadena respostes correctes per multiplicar els punts d'energia amb el combo 🔥.</p>
-            <div class="highscore-banner">🏆 Millor puntuació: <strong id="quiz-best-score">0</strong> pts</div>
+            <h2>⚡ Què en saps?</h2>
+            <p>Són deu preguntes. Llegeix-les amb calma i tria una resposta. Si t'equivoques, t'explicaré per què.</p>
+            <div class="highscore-banner">🏆 Millor puntuació: <strong id="quiz-best-score">0</strong> punts</div>
             <div class="hero-actions centered">
-              <button class="btn btn-primary btn-lg" id="btn-start-timed-quiz">⏱️ Mode Arcade (60s)</button>
-              <button class="btn btn-secondary btn-lg" id="btn-start-zen-quiz">🧘 Mode Zen (Sense rellotge)</button>
+              <button class="btn btn-primary btn-lg" id="btn-start-easy-quiz">😊 Comença</button>
+              <button class="btn btn-secondary btn-lg" id="btn-start-timed-quiz">🤓 Per a experts: símbols i 60 segons</button>
             </div>
           </div>
 
@@ -338,7 +263,7 @@
           <div id="quiz-play" class="quiz-play hidden">
             <div class="quiz-hud">
               <div class="quiz-stat">⏱️ <span id="quiz-timer">60s</span></div>
-              <div class="quiz-stat combo-stat" id="quiz-combo">🔥 Combo x1</div>
+              <div class="quiz-stat combo-stat" id="quiz-combo">🔥 Seguides: 0</div>
               <div class="quiz-stat">⭐ Punts: <strong id="quiz-score">0</strong></div>
               <button class="tool-btn" id="btn-quit-quiz">✕ Surt</button>
             </div>
@@ -352,16 +277,16 @@
             <div class="quiz-options-grid" id="quiz-options"></div>
 
             <div id="quiz-explain-box" class="quiz-explain hidden"></div>
-            <button id="btn-quiz-next" class="btn btn-primary btn-lg hidden">Següent Pregunta →</button>
+            <button id="btn-quiz-next" class="btn btn-primary btn-lg hidden">Pregunta següent →</button>
           </div>
 
           <!-- Pantalla de resultats -->
           <div id="quiz-gameover" class="quiz-lobby hidden">
             <div class="trophy-anim">🏆</div>
             <h2 id="quiz-end-title">Temps esgotat!</h2>
-            <p class="final-score-line">Puntuació final: <strong id="quiz-final-score">0</strong> pts · Encerts: <strong id="quiz-final-hits">0</strong></p>
+            <p class="final-score-line">Puntuació final: <strong id="quiz-final-score">0</strong> punts · Encerts: <strong id="quiz-final-hits">0</strong></p>
             <div class="hero-actions centered">
-              <button class="btn btn-primary btn-lg" id="btn-replay-quiz">🔄 Torna a Jugar</button>
+              <button class="btn btn-primary btn-lg" id="btn-replay-quiz">🔄 Torna a jugar</button>
             </div>
           </div>
         </div>
@@ -370,6 +295,7 @@
 
     <!-- ==================== SECCIÓ 5: GRIMORI MODAL (GUIA VISUAL) ==================== -->
     <section id="tab-grimoire" class="tab-panel">
+      <p class="advanced-note">🤓 <strong>El Grimori és per a experts.</strong> Hi ha símbols i paraules difícils. Si encara no has acabat les missions, <button type="button" class="link-btn" data-goto="adventure">torna-hi primer</button>.</p>
       <div class="grimoire-hero card">
         <img src="assets/img/modal-gadgets.jpg" alt="Artefactes de possibilitat i necessitat" class="grimoire-banner-img" />
         <div>

@@ -8,7 +8,9 @@ struct MultiversModalApp: App {
             ZStack {
                 Color(red: 244.0 / 255.0, green: 247.0 / 255.0, blue: 1.0)
                     .ignoresSafeArea()
+                // Fins a la vora de baix: la barra de navegació ja deixa l'espai de l'indicador d'inici
                 MultiversWebView()
+                    .ignoresSafeArea(.container, edges: .bottom)
             }
             .preferredColorScheme(.light)
         }

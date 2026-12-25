@@ -99,7 +99,11 @@ class SoundFX {
 
 export const sfx = new SoundFX();
 
-// Sistema de confeti i espurnes còsmiques en Canvas
+// Sistema de confeti i espurnes còsmiques en Canvas.
+// Una sola animació per a tot el confeti: amb dues, cadascuna esborraria les espurnes de l'altra.
+let confettiParticles = [];
+let confettiFrame = null;
+
 export function launchConfetti(intensity = 70) {
   let canvas = document.getElementById('fx-canvas');
   if (!canvas) {
@@ -112,12 +116,11 @@ export function launchConfetti(intensity = 70) {
   canvas.height = window.innerHeight;
 
   const colors = ['#00f5d4', '#ff4ecd', '#ffd166', '#7b61ff', '#38ef7d', '#ff6b6b'];
-  const particles = [];
 
   for (let i = 0; i < intensity; i++) {
     const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.5;
     const speed = 6 + Math.random() * 11;
-    particles.push({
+    confettiParticles.push({
       x: canvas.width * (0.25 + Math.random() * 0.5),
       y: canvas.height * 0.55,
       vx: Math.cos(angle) * speed,
@@ -134,7 +137,7 @@ export function launchConfetti(intensity = 70) {
   function step() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     let alive = false;
-    for (const p of particles) {
+    for (const p of confettiParticles) {
       if (p.life <= 0) continue;
       alive = true;
       p.x += p.vx;
@@ -165,11 +168,13 @@ export function launchConfetti(intensity = 70) {
       ctx.restore();
     }
     if (alive) {
-      requestAnimationFrame(step);
+      confettiFrame = requestAnimationFrame(step);
     } else {
+      confettiParticles = [];
+      confettiFrame = null;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
   }
 
-  requestAnimationFrame(step);
+  if (confettiFrame === null) confettiFrame = requestAnimationFrame(step);
 }

@@ -13,7 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # L'ordre importa: cada mòdul només fa servir els anteriors.
-MODULES = ["sound", "logic-engine", "graph-view", "missions-data", "app"]
+MODULES = ["sound", "logic-engine", "graph-view", "practice", "missions-data", "app"]
 BUNDLE = ROOT / "js" / "bundle.js"
 IMPORT = re.compile(r"^import[\s\S]*?from\s*['\"]\./([\w-]+)\.js['\"];\n", re.M)
 

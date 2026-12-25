@@ -419,6 +419,49 @@ export function breakdownSubformulas(ast, model, worldId) {
   return steps;
 }
 
+// Decideix de quin color es pinta cada fletxa que surt de worldId:
+// - verd (witness): ajuda que la fórmula sigui certa;
+// - vermell (counter): és culpa seva que la fórmula sigui falsa;
+// - sense marcar: s'ha mirat, però no decideix res (p. ex. la targeta sense pluja quan ◇p ja és cert).
+// "wanted" diu si volem que el node sigui cert o fals: la negació i la part «si» d'una promesa ho giren.
+function markArrows(ast, model, worldId, wanted = true) {
+  const scanned = new Set();
+  const good = new Set();
+  const bad = new Set();
+  const met = evaluateAST(ast, model, worldId) === wanted;
+  const merge = (marks, withColors = true) => {
+    marks.scanned.forEach(id => scanned.add(id));
+    if (!withColors) return;
+    marks.good.forEach(id => good.add(id));
+    marks.bad.forEach(id => bad.add(id));
+  };
+
+  if (ast.type === 'DIA' || ast.type === 'BOX') {
+    // A ◇ certa o a □ falsa, hi decideixen només les targetes que ho demostren; als altres casos, totes
+    const oneIsEnough = (ast.type === 'DIA') === evaluateAST(ast, model, worldId);
+    for (const t of getAccessibleWorlds(model, worldId)) {
+      scanned.add(t.id);
+      const decides = !oneIsEnough || evaluateAST(ast.sub, model, t.id) === (ast.type === 'DIA');
+      if (decides) (met ? good : bad).add(t.id);
+    }
+  } else if (ast.type === 'NOT') {
+    merge(markArrows(ast.sub, model, worldId, !wanted));
+  } else if (ast.type === 'IFF') {
+    // Cap costat no és «el culpable»: només es marca per què val el que val cada part quan la fórmula ja va bé
+    for (const side of [ast.left, ast.right]) {
+      merge(markArrows(side, model, worldId, evaluateAST(side, model, worldId)), met);
+    }
+  } else if (ast.type === 'AND' || ast.type === 'OR' || ast.type === 'IMP') {
+    for (const [side, want] of [[ast.left, ast.type === 'IMP' ? !wanted : wanted], [ast.right, wanted]]) {
+      // Si el conjunt ja va bé, la part que falla no és cap error i no es pinta
+      const sideMet = evaluateAST(side, model, worldId) === want;
+      merge(markArrows(side, model, worldId, want), !met || sideMet);
+    }
+  }
+  bad.forEach(id => good.delete(id));
+  return { scanned, good, bad };
+}
+
 // Genera una explicació narrativa en català + dades per a l'animació del Raig Lògic
 export function explainAtWorld(ast, model, worldId) {
   const world = model.worlds.find(w => w.id === worldId);
@@ -439,9 +482,7 @@ export function explainAtWorld(ast, model, worldId) {
     ? '<span class="trace-badge trace-true">✓ CERT</span>'
     : '<span class="trace-badge trace-false">✗ FALS</span>';
 
-  const scannedEdges = [];
-  const witnessWorlds = [];
-  const counterWorlds = [];
+  const marks = markArrows(ast, model, worldId);
   let bodyHtml = '';
 
   if (ast.type === 'PROP') {
@@ -452,17 +493,12 @@ export function explainAtWorld(ast, model, worldId) {
   } else if (ast.type === 'DIA') {
     const acc = getAccessibleWorlds(model, worldId);
     const subPretty = formatAST(ast.sub);
-    acc.forEach(t => scannedEdges.push({ from: worldId, to: t.id }));
 
     if (acc.length === 0) {
       bodyHtml = `<strong>◇ (És possible)</strong> busca <em>almenys un</em> camí possible que surti de <strong>${world.name}</strong> on passi <code>${subPretty}</code>. Però des de <strong>${world.name}</strong> <strong>no surt cap camí</strong>! Per tant, és <strong>FALS</strong>.`;
     } else {
-      for (const t of acc) {
-        if (evaluateAST(ast.sub, model, t.id)) witnessWorlds.push(t.id);
-        else counterWorlds.push(t.id);
-      }
       if (result) {
-        const names = witnessWorlds.map(id => model.worlds.find(w => w.id === id)?.name).join(', ');
+        const names = acc.filter(t => evaluateAST(ast.sub, model, t.id)).map(w => w.name).join(', ');
         bodyHtml = `<strong>◇ (És possible)</strong> mira els escenaris possibles des de <strong>${world.name}</strong> i veu que <code>${subPretty}</code> es compleix a <strong>${names}</strong>! N'hi ha prou amb una porta possible perquè <code>${pretty}</code> sigui <strong>CERT</strong>! 🌟`;
       } else {
         const names = acc.map(w => w.name).join(', ');
@@ -472,41 +508,26 @@ export function explainAtWorld(ast, model, worldId) {
   } else if (ast.type === 'BOX') {
     const acc = getAccessibleWorlds(model, worldId);
     const subPretty = formatAST(ast.sub);
-    acc.forEach(t => scannedEdges.push({ from: worldId, to: t.id }));
 
     if (acc.length === 0) {
       bodyHtml = `Cas especial! 🌀 Des de <strong>${world.name}</strong> <strong>no surt cap camí</strong> cap a cap altre escenari! Com que no hi ha cap escenari possible on <code>${subPretty}</code> falli, <strong>□ (Necessari)</strong> es dóna per <strong>CERT (veritat vàcua)</strong>!`;
     } else {
-      for (const t of acc) {
-        if (evaluateAST(ast.sub, model, t.id)) witnessWorlds.push(t.id);
-        else counterWorlds.push(t.id);
-      }
       if (result) {
         const names = acc.map(w => w.name).join(', ');
         bodyHtml = `<strong>□ (És segur / necessari)</strong> comprova <strong>TOTS</strong> els escenaris possibles des de <strong>${world.name}</strong> (${names}). Passi el que passi es compleix <code>${subPretty}</code>, així que <code>${pretty}</code> és <strong>CERT</strong>! 🛡️`;
       } else {
-        const badNames = counterWorlds.map(id => model.worlds.find(w => w.id === id)?.name).join(', ');
+        const badNames = acc.filter(t => !evaluateAST(ast.sub, model, t.id)).map(w => w.name).join(', ');
         bodyHtml = `<strong>□ (És segur / necessari)</strong> exigeix que <code>${subPretty}</code> passi a <em>tots</em> els escenaris possibles des de <strong>${world.name}</strong>, però a <strong>${badNames}</strong> NO passa! Per tant, no és 100% segur (és <strong>FALS</strong>).`;
       }
     }
   } else if (ast.type === 'NOT') {
     const subPretty = formatAST(ast.sub);
-    const subTrace = explainAtWorld(ast.sub, model, worldId);
-    scannedEdges.push(...subTrace.scannedEdges);
-    // Invertim testimonis i contramodels quan neguem una fórmula modal
-    witnessWorlds.push(...subTrace.counterWorlds);
-    counterWorlds.push(...subTrace.witnessWorlds);
     bodyHtml = `La negació <strong>¬</strong> inverteix el valor de <code>${subPretty}</code> a <strong>${world.name}</strong> (que era ${!result ? 'CERT' : 'FALS'}).`;
   } else if (ast.type === 'AND' || ast.type === 'OR' || ast.type === 'IMP' || ast.type === 'IFF') {
     const lVal = evaluateAST(ast.left, model, worldId);
     const rVal = evaluateAST(ast.right, model, worldId);
     const lStr = formatAST(ast.left);
     const rStr = formatAST(ast.right);
-    const lTrace = explainAtWorld(ast.left, model, worldId);
-    const rTrace = explainAtWorld(ast.right, model, worldId);
-    scannedEdges.push(...lTrace.scannedEdges, ...rTrace.scannedEdges);
-    witnessWorlds.push(...new Set([...lTrace.witnessWorlds, ...rTrace.witnessWorlds]));
-    counterWorlds.push(...new Set([...lTrace.counterWorlds, ...rTrace.counterWorlds]));
 
     const opExplain = {
       AND: `La conjunció <strong>∧ (I)</strong> demana que totes dues parts siguin certes a <strong>${world.name}</strong>`,
@@ -522,108 +543,10 @@ export function explainAtWorld(ast, model, worldId) {
     result,
     title: `A ${world.name}: <code>${pretty}</code> és ${badge}`,
     html: bodyHtml,
-    scannedEdges,
-    witnessWorlds,
-    counterWorlds
+    scannedEdges: [...marks.scanned].map(to => ({ from: worldId, to })),
+    witnessWorlds: [...marks.good],
+    counterWorlds: [...marks.bad]
   };
-}
-
-// Explicació per a nens: separa la fórmula en peces i diu, en paraules, si cadascuna es compleix i per què.
-// Retorna null si hi ha alguna peça que no sap explicar amb paraules senzilles.
-export function explainInWords(ast, model, worldId) {
-  const nameOf = (id) => model.worlds.find(w => w.id === id)?.name || id;
-  const here = nameOf(worldId);
-  const NOT = (sub) => ({ type: 'NOT', sub });
-
-  // Peces que s'han de complir totes: A ∧ B, i també ¬(A → B), que és A ∧ ¬B
-  const split = (node) => {
-    if (node.type === 'AND') return [...split(node.left), ...split(node.right)];
-    if (node.type === 'NOT' && node.sub.type === 'IMP') return [...split(node.sub.left), ...split(NOT(node.sub.right))];
-    return [node];
-  };
-
-  // Què passa de veritat a una targeta: "plou", "no hi ha festa"...
-  const PHRASES = {
-    p: ['plou 🌧️', 'no plou ☀️'],
-    q: ['portes paraigua ☂️', 'no portes paraigua'],
-    r: ['hi ha festa 🎉', 'no hi ha festa']
-  };
-  const WANTED = {
-    p: ['que plogui', 'que no plogui'],
-    q: ['que portis paraigua', 'que no portis paraigua'],
-    r: ['que hi hagi festa', 'que no hi hagi festa']
-  };
-  const list = (names) => {
-    const bold = names.map(n => `<strong>${n}</strong>`);
-    return bold.length < 2 ? bold.join('') : `${bold.slice(0, -1).join(', ')} i ${bold[bold.length - 1]}`;
-  };
-  const phrase = (node, isTrue) => {
-    if (node.type === 'NOT') return phrase(node.sub, !isTrue);
-    if (node.type === 'PROP') return PHRASES[node.name][isTrue ? 0 : 1];
-    if (node.type === 'DIA' && node.sub.type === 'PROP') {
-      return `${isTrue ? 'surt una fletxa' : 'no surt cap fletxa'} cap a una targeta on ${PHRASES[node.sub.name][0]}`;
-    }
-    if (node.type === 'BOX' && node.sub.type === 'PROP') {
-      return isTrue ? `és segur que després ${PHRASES[node.sub.name][0]}` : `no és segur ${WANTED[node.sub.name][0]} després`;
-    }
-    // □r ∧ ◇⊤: hi ha sortida i totes les sortides porten a la festa
-    if (formatAST(node) === '□r ∧ ◇⊤') return isTrue ? 's\'arriba segur a la festa 🎉' : 'no s\'arriba segur a la festa';
-    return null;
-  };
-
-  const modal = (node, negated) => {
-    const targets = getAccessibleWorlds(model, worldId);
-    const yes = targets.filter(t => evaluateAST(node.sub, model, t.id)).map(t => t.name);
-    const no = targets.filter(t => !evaluateAST(node.sub, model, t.id)).map(t => t.name);
-    const good = phrase(node.sub, true);
-    const bad = phrase(node.sub, false);
-    if (!good) return null;
-    // Quan volem que una cosa NO pugui passar o NO sigui segura, i ho és, cal dir-ho clarament
-    const unwanted = (what) => (negated ? ` Però volem que <strong>no ${what}</strong>!` : '');
-    if (node.type === 'DIA') {
-      if (targets.length === 0) return `De <strong>${here}</strong> no surt cap fletxa. Per això res no «pot passar».`;
-      return yes.length > 0
-        ? `Una fletxa porta a <strong>${yes[0]}</strong>, on ${good}. Amb una n'hi ha prou: <strong>pot passar</strong>.${unwanted('pugui passar')}`
-        : `${no.length > 1 ? 'Les fletxes porten' : 'La fletxa porta'} a ${list(no)}, on ${bad}. Per tant, <strong>no pot passar</strong>.`;
-    }
-    if (targets.length === 0) return `De <strong>${here}</strong> no surt cap fletxa. Cap targeta falla, i per això compta com a <strong>segur</strong>.${unwanted('sigui segur')}`;
-    if (node.sub.type === 'DIA') {
-      const goal = `cap a una targeta on ${phrase(node.sub.sub, true)}`;
-      return no.length === 0
-        ? `De ${list(yes)} surt una fletxa ${goal}. <strong>Segur que podràs!</strong>${unwanted('sigui segur')}`
-        : `De ${list(no)} no surt cap fletxa ${goal}. Per tant, <strong>no és segur</strong> que puguis.`;
-    }
-    return no.length === 0
-      ? `A totes les targetes on van les fletxes (${list(yes)}) ${good}. Per tant, és <strong>segur</strong>.${unwanted('sigui segur')}`
-      : `A ${list(no)} ${bad}. Per tant, <strong>no és segur</strong>.`;
-  };
-
-  const parts = [];
-  for (const node of split(ast)) {
-    const ok = evaluateAST(node, model, worldId);
-    let text = null;
-    const inner = node.type === 'NOT' ? node.sub : node;
-    if (inner.type === 'PROP') {
-      text = `A <strong>${here}</strong> ${phrase(inner, evaluateAST(inner, model, worldId))}.`
-        + (ok ? '' : ` Volem ${WANTED[inner.name][node === inner ? 0 : 1]}.`);
-    } else if (node.type === 'DIA' && node.sub.type === 'TOP') {
-      if (ok) continue; // condició tècnica: només cal parlar-ne quan falla
-      text = `De <strong>${here}</strong> no surt cap fletxa. En cal alguna!`;
-    } else if (inner.type === 'DIA' || inner.type === 'BOX') {
-      text = modal(inner, node !== inner);
-    } else if (node.type === 'IMP') {
-      const ifTrue = evaluateAST(node.left, model, worldId);
-      const [a, b] = [phrase(node.left, ifTrue), phrase(node.right, evaluateAST(node.right, model, worldId))];
-      if (a && b) {
-        text = !ifTrue ? `A <strong>${here}</strong> ${a}. La promesa no s'ha trencat.`
-          : ok ? `A <strong>${here}</strong> ${a} i ${b}. Promesa complerta!`
-            : `A <strong>${here}</strong> ${a} però ${b}. Promesa trencada!`;
-      }
-    }
-    if (!text) return null;
-    parts.push({ ok, text });
-  }
-  return parts;
 }
 
 // Comprovació de propietats dels marcs de Kripke (relació d'accessibilitat R)
