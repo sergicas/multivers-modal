@@ -924,6 +924,28 @@ code {
   font-weight: 700;
 }
 
+.pr-symbols-body > * {
+  margin-top: 6px;
+}
+
+.pr-pieces {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 10px;
+  align-items: baseline;
+}
+
+.pr-pieces li {
+  display: contents;
+}
+
+.pr-pieces code {
+  justify-self: start;
+  white-space: nowrap;
+}
+
 .pr-board {
   position: relative;
   display: grid;
@@ -1137,6 +1159,7 @@ code {
 
 .tool-group {
   display: flex;
+  max-width: 100%;
   gap: 6px;
   flex-wrap: wrap;
 }
@@ -1462,6 +1485,7 @@ code {
 }
 
 .preset-select {
+  max-width: 100%;
   background: #ffffff;
   color: var(--text-main);
   border: 1.5px solid #06b6d4;
@@ -2088,7 +2112,7 @@ code {
   .lab-layout,
   .flavors-card,
   .grimoire-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .grim-card.span-2 {

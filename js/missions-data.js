@@ -32,6 +32,12 @@ export const BADGES = [
 //   ("Posa…", "Treu…", "Fes que…"). "help" diu exactament què s'ha de tocar i "point" ho assenyala;
 // - al dibuix només es pot tocar el que serveix: "edit" (coses d'una targeta) i "arrows" (fletxes);
 // - la frase és certa ("formula" a "checkAt") exactament quan tots els passos estan fets.
+//
+// Com s'ensenyen els símbols, un cop acabada la pràctica:
+// - la fórmula ha de seguir la frase tros a tros, no n'hi ha prou que sigui equivalent;
+// - "pieces" parteix la fórmula, en ordre i sencera, i diu què vol dir cada tros;
+// - "means" diu què vol dir un signe en aquesta pràctica, si no és el de sempre (SIGNS, a practice.js);
+// - □ i ◇ no saben comptar: cap frase no pot dir "només una" o "dues" targetes.
 const curious = (html) => `<details class="curious-box"><summary>🔎 Per a curiosos</summary><p>${html}</p></details>`;
 
 const hasArrow = (model, from, to) => model.edges.some(e => e.from === from && e.to === to);
@@ -96,6 +102,11 @@ export const MISSIONS = [
     `,
     phrase: 'No plou, i no portes paraigua, i hi ha festa.',
     formula: '¬p ∧ ¬q ∧ r',
+    pieces: [
+      ['¬p', 'No plou'],
+      ['∧ ¬q', 'i no portes paraigua'],
+      ['∧ r', 'i hi ha festa']
+    ],
     guided: true,
     model: {
       worlds: [
@@ -152,6 +163,11 @@ export const MISSIONS = [
     `,
     phrase: 'Si plou, porto paraigua.',
     formula: 'p → q',
+    pieces: [
+      ['p →', 'Si plou,'],
+      ['q', 'porto paraigua']
+    ],
+    means: { q: 'porto paraigua' },
     checkAt: ['w1', 'w2'],
     guided: true,
     model: {
@@ -186,7 +202,7 @@ export const MISSIONS = [
     id: 'm3',
     number: 3,
     title: 'Què pot passar?',
-    subtitle: 'La fletxa vol dir «potser»',
+    subtitle: 'Les fletxes porten al que pot passar',
     icon: '🚪',
     xp: 90,
     badgeUnlock: 'first_jump',
@@ -204,6 +220,7 @@ export const MISSIONS = [
     `,
     phrase: 'A la tarda pot ploure.',
     formula: '◇p',
+    means: { '◇': 'a la tarda pot passar que' },
     guided: true,
     arrows: [['w1', 'w2']],
     model: {
@@ -251,6 +268,11 @@ export const MISSIONS = [
     `,
     phrase: 'A la tarda pot ploure, i també pot haver-hi festa.',
     formula: '◇p ∧ ◇r',
+    pieces: [
+      ['◇p', 'A la tarda pot ploure'],
+      ['∧ ◇r', 'i també pot haver-hi festa']
+    ],
+    means: { '◇': 'a la tarda pot passar que' },
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false, r: false }, show: ['p'] },
@@ -305,7 +327,12 @@ export const MISSIONS = [
       ${curious('I si no surt cap fletxa? Aleshores <code>□</code> sempre és cert, perquè no hi ha cap targeta que falli. És com la promesa del paraigua un dia que no plou!')}
     `,
     phrase: 'Segur que plourà. Pots portar paraigua, però també pots no portar-ne.',
-    formula: '□p ∧ ◇q ∧ ¬□q',
+    formula: '□p ∧ ◇q ∧ ◇¬q',
+    pieces: [
+      ['□p', 'Segur que plourà'],
+      ['∧ ◇q', 'i pots portar paraigua'],
+      ['∧ ◇¬q', 'però també pots no portar-ne']
+    ],
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false, q: false }, show: ['p'] },
@@ -370,6 +397,12 @@ export const MISSIONS = [
     `,
     phrase: 'Segur que podràs anar a la festa.',
     formula: '□◇r',
+    pieces: [
+      ['□', 'Segur que'],
+      ['◇', 'pots anar a un lloc on'],
+      ['r', 'hi ha festa']
+    ],
+    means: { '◇': 'pots anar a un lloc on' },
     arrows: [['w2', 'w4'], ['w3', 'w4']],
     model: {
       worlds: [
@@ -428,6 +461,10 @@ export const MISSIONS = [
     `,
     phrase: 'Al matí no plou, però segur que plourà.',
     formula: '¬p ∧ □p',
+    pieces: [
+      ['¬p', 'Al matí no plou'],
+      ['∧ □p', 'però segur que plourà']
+    ],
     arrows: [['w1', 'w1']],
     model: {
       worlds: [
@@ -476,7 +513,14 @@ export const MISSIONS = [
       ${curious('El quadrat i el diamant serveixen per a moltes coses. Per al que <strong>creus</strong>: <code>□</code> n\'estàs segur, <code>◇</code> creus que pot ser. Per a les <strong>normes</strong>: <code>□</code> és obligatori, <code>◇</code> està permès. Per al <strong>temps</strong>: <code>□</code> és sempre, <code>◇</code> és algun dia. I per dir que algú <strong>sap</strong> una cosa, la targeta «De debò» també ha de tenir la fletxa ↺: es pot estar segur d\'una cosa falsa, però no es pot saber!')}
     `,
     phrase: 'Hi ha festa, però l\'Astra té dubtes.',
-    formula: 'r ∧ ◇r ∧ ¬□r',
+    formula: 'r ∧ ◇r ∧ ◇¬r',
+    pieces: [
+      ['r', 'Hi ha festa'],
+      ['∧ ◇r', 'però l\'Astra creu que potser n\'hi ha'],
+      ['∧ ◇¬r', 'i també creu que potser no n\'hi ha']
+    ],
+    means: { '◇': 'l\'Astra creu que potser' },
+    symbolsNote: 'Tenir dubtes és això: creure que potser sí i que potser no.',
     model: {
       worlds: [
         { id: 'w1', name: '🏠 De debò', row: 1, props: { r: false }, edit: ['r'] },
@@ -505,7 +549,7 @@ export const MISSIONS = [
             ? 'Toca «🚫 Sense festa» a la Idea A o a la Idea B.'
             : 'Toca «🎉 Hi ha festa» a la Idea A o a la Idea B. Només en una!',
           point: [{ world: 'w2', prop: 'r' }, { world: 'w3', prop: 'r' }],
-          done: is('◇r ∧ ¬□r')
+          done: is('◇r ∧ ◇¬r')
         }
       ];
     },
@@ -521,6 +565,11 @@ export const BUILDER_CHALLENGES = [
     xp: 60,
     phrase: 'A la tarda pot ploure, però no és segur.',
     formula: '◇p ∧ ¬□p',
+    pieces: [
+      ['◇p', 'A la tarda pot ploure'],
+      ['∧ ¬□p', 'però no és segur que plogui']
+    ],
+    means: { '◇': 'a la tarda pot passar que' },
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
@@ -550,6 +599,11 @@ export const BUILDER_CHALLENGES = [
     xp: 90,
     phrase: 'A la tarda pot ploure, i a més és segur.',
     formula: '◇p ∧ □p',
+    pieces: [
+      ['◇p', 'A la tarda pot ploure'],
+      ['∧ □p', 'i a més és segur que plourà']
+    ],
+    means: { '◇': 'a la tarda pot passar que' },
     arrows: [['w1', 'w2'], ['w1', 'w3']],
     model: {
       worlds: [
@@ -578,8 +632,13 @@ export const BUILDER_CHALLENGES = [
     id: 'c4',
     title: 'Tria bé la ruta',
     xp: 120,
-    phrase: 'Només una ruta porta a la festa.',
+    phrase: 'Potser podràs anar a la festa, però no és segur.',
     formula: '◇◇r ∧ ¬□◇r',
+    pieces: [
+      ['◇◇r', 'Potser podràs anar a la festa'],
+      ['∧ ¬□◇r', 'però no és segur que hi puguis anar']
+    ],
+    means: { '◇': 'pots anar a un lloc on' },
     arrows: [['w2', 'w4'], ['w3', 'w4']],
     model: {
       worlds: [
@@ -608,14 +667,20 @@ export const BUILDER_CHALLENGES = [
         done: is('◇◇r ∧ ¬□◇r')
       }];
     },
-    win: 'Si tries bé, arribes a la festa 🎉. Però no és segur: amb l\'altra ruta no hi arribes.'
+    win: 'Si tries bé la ruta, podràs anar a la festa 🎉. Però no és segur: amb l\'altra ruta no hi arribes.'
   },
   {
     id: 'c5',
     title: 'Un pas i dos passos',
     xp: 140,
-    phrase: 'A un pas, segur que plou. A dos passos, no.',
-    formula: '□p ∧ ◇◇¬p',
+    phrase: 'A un pas, segur que plou. A dos passos, no és segur.',
+    formula: '□p ∧ ¬□□p',
+    pieces: [
+      ['□p', 'A un pas, segur que plou'],
+      ['∧ ¬□□p', 'i a dos passos no és segur que plogui']
+    ],
+    means: { '□': 'a un pas, segur que' },
+    symbolsNote: 'Cada quadrat és un pas: □□ vol dir «a dos passos, segur que».',
     arrows: [['w1', 'w3']],
     model: {
       worlds: [
@@ -645,7 +710,7 @@ export const BUILDER_CHALLENGES = [
         }
       ];
     },
-    win: 'Amb un pas només pots arribar a Demà, i allà plou 🌧️: és segur. Amb dos passos arribes a Demà passat, i allà no plou ☀️.'
+    win: 'Amb un pas només pots arribar a Demà, i allà plou 🌧️: és segur. Amb dos passos arribes a Demà passat, i allà no plou ☀️: ja no és segur.'
   },
   {
     id: 'c2',
@@ -848,22 +913,22 @@ export const QUIZ_BANK = [
   },
   {
     id: 'q04',
-    q: 'Quan es trenca la promesa p → q ("Si plou, agafo el paraigua")?',
+    q: 'Quan es trenca la promesa p → q ("Si plou, porto paraigua")?',
     options: [
-      'Quan plou i no agafes el paraigua.',
-      'Quan no plou i no agafes el paraigua.',
-      'Quan plou i sí que agafes el paraigua.',
-      'Quan no plou i agafes el paraigua igualment.'
+      'Quan plou i no portes paraigua.',
+      'Quan no plou i no portes paraigua.',
+      'Quan plou i sí que portes paraigua.',
+      'Quan no plou i portes paraigua igualment.'
     ],
     correct: 0,
-    explain: 'p → q només és falsa quan p és cert i q és fals: plou i surts sense paraigua.'
+    explain: 'p → q només és falsa quan p és cert i q és fals: plou i no portes paraigua.'
   },
   {
     id: 'q05',
-    q: 'Avui no plou i no portes paraigua. Què val p → q ("Si plou, agafo el paraigua")?',
+    q: 'Avui no plou i no portes paraigua. Què val p → q ("Si plou, porto paraigua")?',
     options: [
       'CERT: la promesa no s\'ha trencat.',
-      'FALS: no has agafat el paraigua.',
+      'FALS: no portes paraigua.',
       'FALS: la promesa demanava que plogués.',
       'No té cap valor fins que plogui.'
     ],
@@ -910,7 +975,7 @@ export const QUIZ_BANK = [
     id: 'q09',
     q: 'Ara no plou. Només surten fletxes cap a A i B, i a totes dues plou. Què val □p a Ara?',
     options: [
-      'CERT: plou a tots els connectats.',
+      'CERT: plou allà on van les fletxes.',
       'FALS: ara mateix no està plovent.',
       'FALS: caldria que plogués a tot el dibuix.',
       'No es pot saber sense conèixer q.'
@@ -1206,7 +1271,7 @@ export const LAB_PRESETS = [
   },
   {
     id: 'counter_t',
-    name: '🌅 Matí de Sol → Tarda de Pluja (Falla □p → p)',
+    name: '🌅 Matí sense Pluja → Tarda de Pluja (Falla □p → p)',
     formula: '□p → p',
     model: {
       worlds: [

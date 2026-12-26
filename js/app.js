@@ -451,7 +451,7 @@ function refreshLabEvaluation(animateRay = false) {
     errEl.classList.add('hidden');
 
     document.getElementById('lab-catalan-translation').innerHTML =
-      `🗣️ <strong>En català planer:</strong> «${formulaToCatalan(currentLabAST)}»`;
+      `🗣️ <strong>En català:</strong> «${formulaToCatalan(currentLabAST)}»`;
 
     const truthMap = evaluateAllWorlds(currentLabAST, labGraph.model);
     labGraph.setTruthMap(truthMap);
@@ -486,6 +486,8 @@ function refreshLabEvaluation(animateRay = false) {
     errEl.textContent = `⚠️ ${err.message}`;
     errEl.classList.remove('hidden');
     document.getElementById('lab-catalan-translation').innerHTML = '';
+    document.getElementById('lab-trace-title').textContent = 'Revisa la fórmula';
+    document.getElementById('lab-trace-body').textContent = '';
     document.getElementById('lab-subformula-steps').innerHTML = '';
     labGraph.setTruthMap(null);
   }
@@ -500,7 +502,7 @@ function renderFramePropertiesPanel() {
     { key: 'serial', name: 'Serial (D)', desc: 'De cada escenari surt ≥ 1 camí possible', ok: props.serial },
     { key: 'symmetric', name: 'Simètrica (B)', desc: 'Tots els camins són d\'anada i tornada', ok: props.symmetric },
     { key: 'transitive', name: 'Transitiva (4)', desc: 'Dreceres directes a→b→c ⇒ a→c', ok: props.transitive },
-    { key: 's5', name: 'Universal (S5)', desc: 'Connecta tots els escenaris amb tots', ok: props.reflexive && props.symmetric && props.transitive && labGraph.model.edges.length === labGraph.model.worlds.length ** 2 }
+    { key: 's5', name: 'Equivalència (S5)', desc: 'Reflexiva, simètrica i transitiva alhora', ok: props.reflexive && props.symmetric && props.transitive }
   ];
 
   const container = document.getElementById('lab-frame-props');
@@ -845,10 +847,10 @@ function renderZeroSimulator() {
     },
     {
       sym: 'p → q',
-      name: 'Promesa ("Si plou, agafo el paraigua")',
+      name: 'Promesa ("Si plou, portes paraigua")',
       val: !zeroP || zeroQ,
       why: zeroP && !zeroQ
-        ? 'Promesa TRENCADA! Plou i has sortit sense paraigua (acabes xop)!'
+        ? 'Promesa TRENCADA! Plou i no portes paraigua!'
         : !zeroP
           ? 'Com que NO plou, no has trencat la promesa (CERT)!'
           : 'Plou i portes el paraigua: promesa complerta (CERT)!'

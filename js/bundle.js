@@ -494,58 +494,57 @@ function evaluateAllWorlds(ast, model) {
   return results;
 }
 
-// Tradueix qualsevol fórmula modal (AST) a una frase entenedora en català planer per a principiants
-function formulaToCatalan(ast) {
+// Tradueix qualsevol fórmula modal (AST) a una frase en català.
+// "que" diu si la frase va darrere d'un «és possible que» o d'una negació: aleshores vol subjuntiu («que plogui»).
+function formulaToCatalan(ast, que = false) {
   if (!ast) return '';
+  const verb = (indicative, subjunctive) => (que ? subjunctive : indicative);
   // Una peça composta va entre parèntesis: si no, p → (q ∧ r) i (p → q) ∧ r es llegirien igual
-  const part = (node) => {
-    const text = formulaToCatalan(node);
+  const part = (node, mood = que) => {
+    const text = formulaToCatalan(node, mood);
     return ['AND', 'OR', 'IMP', 'IFF'].includes(node.type) ? `(${text})` : text;
   };
   // «a I b I c» no necessita parèntesis
   const chain = (node, type) => (node.type === type ? [...chain(node.left, type), ...chain(node.right, type)] : [part(node)]);
   const propPhrase = {
-    p: 'plou 🌧️',
-    q: 'portes paraigua ☂️',
-    r: 'fem festa 🎉'
+    p: verb('plou', 'plogui'),
+    q: verb('portes paraigua', 'portis paraigua'),
+    r: verb('hi ha festa', 'hi hagi festa')
   };
 
   switch (ast.type) {
     case 'TOP':
-      return 'sempre és veritat (⊤)';
+      return `${verb('passa', 'passi')} una cosa que sempre és certa (⊤)`;
     case 'BOT':
-      return 'és una contradicció impossible (⊥)';
+      return `${verb('passa', 'passi')} una cosa que mai no és certa (⊥)`;
     case 'PROP':
-      return propPhrase[ast.name] || ast.name;
+      return `${propPhrase[ast.name]} ${PROP_META[ast.name].emoji}`;
     case 'NOT': {
-      if (ast.sub.type === 'PROP') {
-        const negProp = {
-          p: 'NO plou',
-          q: 'NO portes paraigua',
-          r: 'NO fem festa'
-        };
-        return negProp[ast.sub.name] || `no passa ${ast.sub.name}`;
+      const { sub } = ast;
+      if (sub.type === 'PROP') return `NO ${propPhrase[sub.name]}`;
+      if (sub.type === 'DIA') {
+        return `${verb('és', 'sigui')} IMPOSSIBLE (no passa a cap escenari on porta una fletxa) que [${formulaToCatalan(sub.sub, true)}]`;
       }
-      if (ast.sub.type === 'DIA') {
-        return `és IMPOSSIBLE (en cap escenari possible) que (${formulaToCatalan(ast.sub.sub)})`;
+      if (sub.type === 'BOX') {
+        return `NO ${verb('és', 'sigui')} SEGUR (falla en algun escenari on porta una fletxa) que [${formulaToCatalan(sub.sub, true)}]`;
       }
-      if (ast.sub.type === 'BOX') {
-        return `NO és segur al 100% (falla en algun escenari) que (${formulaToCatalan(ast.sub.sub)})`;
-      }
-      return `NO es compleix que (${formulaToCatalan(ast.sub)})`;
+      return `NO es ${verb('compleix', 'compleixi')} que [${formulaToCatalan(sub, true)}]`;
     }
     case 'DIA':
-      return `és POSSIBLE (passa en almenys 1 escenari connectat) que [${formulaToCatalan(ast.sub)}]`;
+      return `${verb('és', 'sigui')} POSSIBLE (passa almenys a un escenari on porta una fletxa) que [${formulaToCatalan(ast.sub, true)}]`;
     case 'BOX':
-      return `és SEGUR / NECESSARI (passa a tots els escenaris connectats) que [${formulaToCatalan(ast.sub)}]`;
+      return `${verb('és', 'sigui')} SEGUR (passa a tots els escenaris on porten les fletxes) que [${formulaToCatalan(ast.sub)}]`;
     case 'AND':
-      return chain(ast, 'AND').join(' I ALHORA ');
-    case 'OR':
-      return `o bé ${chain(ast, 'OR').join(', O BÉ ')}`;
+      return chain(ast, 'AND').join(' I ');
+    case 'OR': {
+      // La O de la lògica no exclou que passin totes: «o bé…, o bé…» faria entendre que sí
+      const parts = chain(ast, 'OR');
+      return `${parts.join(' O ')} (${parts.length > 2 ? 'una o més' : 'o totes dues coses'})`;
+    }
     case 'IMP':
-      return `SI ${part(ast.left)}, ALESHORES ${part(ast.right)}`;
+      return `SI ${part(ast.left, false)}, ALESHORES ${part(ast.right)}`;
     case 'IFF':
-      return `${part(ast.left)} SI I NOMÉS SI ${part(ast.right)}`;
+      return `${part(ast.left)} SI I NOMÉS SI ${part(ast.right, false)}`;
     default:
       return formatAST(ast);
   }
@@ -683,7 +682,9 @@ function explainAtWorld(ast, model, worldId) {
   const marks = markArrows(ast, model, worldId);
   let bodyHtml = '';
 
-  if (ast.type === 'PROP') {
+  if (ast.type === 'TOP' || ast.type === 'BOT') {
+    bodyHtml = `<code>${pretty}</code> és sempre <strong>${result ? 'CERT' : 'FALS'}</strong>, a qualsevol escenari.`;
+  } else if (ast.type === 'PROP') {
     const meta = PROP_META[ast.name] || { emoji: '✨', label: ast.name };
     bodyHtml = result
       ? `A <strong>${world.name}</strong>, <strong>${meta.emoji} ${meta.label} (${ast.name})</strong> és <strong>SÍ (CERT)</strong>!`
@@ -708,7 +709,7 @@ function explainAtWorld(ast, model, worldId) {
     const subPretty = formatAST(ast.sub);
 
     if (acc.length === 0) {
-      bodyHtml = `Cas especial! 🌀 Des de <strong>${world.name}</strong> <strong>no surt cap camí</strong> cap a cap altre escenari! Com que no hi ha cap escenari possible on <code>${subPretty}</code> falli, <strong>□ (Necessari)</strong> es dóna per <strong>CERT (veritat vàcua)</strong>!`;
+      bodyHtml = `Cas especial! 🌀 Des de <strong>${world.name}</strong> <strong>no surt cap camí</strong> cap a cap altre escenari! Com que no hi ha cap escenari possible on <code>${subPretty}</code> falli, <strong>□ (Necessari)</strong> es dona per <strong>CERT (veritat vàcua)</strong>!`;
     } else {
       if (result) {
         const names = acc.map(w => w.name).join(', ');
@@ -820,11 +821,8 @@ function enforceFrameProperty(model, prop) {
       }
     }
   } else if (prop === 's5') {
-    for (const a of ids) {
-      for (const b of ids) {
-        addEdge(a, b);
-      }
-    }
+    // Equivalència: les fletxes justes. No cal connectar grups d'escenaris que no es toquen
+    ['reflexive', 'symmetric', 'transitive'].forEach(step => { added += enforceFrameProperty(model, step); });
   }
 
   return added;
@@ -1606,6 +1604,18 @@ const PROP_TEXT = {
   r: { on: ['🎉', 'Hi ha festa'], off: ['🚫', 'Sense festa'] }
 };
 
+// Què vol dir cada signe quan s'ensenya la fórmula. Una pràctica ho pot concretar amb "means".
+const SIGNS = {
+  p: 'plou',
+  q: 'portes paraigua',
+  r: 'hi ha festa',
+  '¬': 'no',
+  '∧': 'i',
+  '→': 'si…, aleshores…',
+  '◇': 'pot passar que',
+  '□': 'segur que'
+};
+
 const ARROW_COLOR = '#4f46e5';
 const GHOST_COLOR = '#94a3b8';
 let boardCount = 0;
@@ -1807,7 +1817,7 @@ class Practice {
         <div class="pr-count"></div>
         <p class="pr-ask"></p>
         <p class="pr-help" hidden></p>
-        <details class="pr-symbols" hidden><summary>✏️ Com s'escriu amb símbols?</summary><p></p></details>
+        <details class="pr-symbols" hidden><summary>✏️ Com s'escriu amb símbols?</summary><div class="pr-symbols-body"></div></details>
       </div>
       <div class="pr-board"></div>
       <div class="pr-actions">
@@ -1896,12 +1906,25 @@ class Practice {
     this.reveal('.is-pointed');
   }
 
+  // La fórmula sencera, què vol dir cada tros i què vol dir cada signe que hi surt (i cap més)
+  symbolsHtml() {
+    const { formula, pieces, symbolsNote, phrase } = this.task;
+    const means = { ...SIGNS, ...this.task.means };
+    if (phrase.includes('però')) means['∧'] = 'i» o «però';
+    const signs = Object.keys(means).filter(sign => formula.includes(sign));
+    const list = (rows) => rows.map(([code, text]) => `<li><code>${code}</code><span>${text}</span></li>`).join('');
+    return `
+      <p class="pr-formula"><code>${formula}</code></p>
+      ${pieces ? `<p>Tros a tros:</p><ul class="pr-pieces">${list(pieces)}</ul>` : ''}
+      ${symbolsNote ? `<p>${symbolsNote}</p>` : ''}
+      <p>Aquí, cada signe vol dir:</p>
+      <ul class="pr-pieces pr-signs">${list(signs.map(sign => [sign, `«${means[sign]}»`]))}</ul>`;
+  }
+
   finish() {
-    const { formula, phrase } = this.task;
     this.$('.pr-task').classList.add('is-won');
     this.$('.pr-symbols').hidden = false;
-    this.$('.pr-symbols p').innerHTML =
-      `<code>${formula}</code> es llegeix «${phrase}»<br><small>🌧️ <code>p</code> és «Plou», ☂️ <code>q</code> és «Portes paraigua» i 🎉 <code>r</code> és «Hi ha festa».</small>`;
+    this.$('.pr-symbols-body').innerHTML = this.symbolsHtml();
     this.act('help').hidden = true;
     this.act('next').hidden = false;
     this.onWin(this.task);
@@ -1951,6 +1974,12 @@ const BADGES = [
 //   ("Posa…", "Treu…", "Fes que…"). "help" diu exactament què s'ha de tocar i "point" ho assenyala;
 // - al dibuix només es pot tocar el que serveix: "edit" (coses d'una targeta) i "arrows" (fletxes);
 // - la frase és certa ("formula" a "checkAt") exactament quan tots els passos estan fets.
+//
+// Com s'ensenyen els símbols, un cop acabada la pràctica:
+// - la fórmula ha de seguir la frase tros a tros, no n'hi ha prou que sigui equivalent;
+// - "pieces" parteix la fórmula, en ordre i sencera, i diu què vol dir cada tros;
+// - "means" diu què vol dir un signe en aquesta pràctica, si no és el de sempre (SIGNS, a practice.js);
+// - □ i ◇ no saben comptar: cap frase no pot dir "només una" o "dues" targetes.
 const curious = (html) => `<details class="curious-box"><summary>🔎 Per a curiosos</summary><p>${html}</p></details>`;
 
 const hasArrow = (model, from, to) => model.edges.some(e => e.from === from && e.to === to);
@@ -2015,6 +2044,11 @@ const MISSIONS = [
     `,
     phrase: 'No plou, i no portes paraigua, i hi ha festa.',
     formula: '¬p ∧ ¬q ∧ r',
+    pieces: [
+      ['¬p', 'No plou'],
+      ['∧ ¬q', 'i no portes paraigua'],
+      ['∧ r', 'i hi ha festa']
+    ],
     guided: true,
     model: {
       worlds: [
@@ -2071,6 +2105,11 @@ const MISSIONS = [
     `,
     phrase: 'Si plou, porto paraigua.',
     formula: 'p → q',
+    pieces: [
+      ['p →', 'Si plou,'],
+      ['q', 'porto paraigua']
+    ],
+    means: { q: 'porto paraigua' },
     checkAt: ['w1', 'w2'],
     guided: true,
     model: {
@@ -2105,7 +2144,7 @@ const MISSIONS = [
     id: 'm3',
     number: 3,
     title: 'Què pot passar?',
-    subtitle: 'La fletxa vol dir «potser»',
+    subtitle: 'Les fletxes porten al que pot passar',
     icon: '🚪',
     xp: 90,
     badgeUnlock: 'first_jump',
@@ -2123,6 +2162,7 @@ const MISSIONS = [
     `,
     phrase: 'A la tarda pot ploure.',
     formula: '◇p',
+    means: { '◇': 'a la tarda pot passar que' },
     guided: true,
     arrows: [['w1', 'w2']],
     model: {
@@ -2170,6 +2210,11 @@ const MISSIONS = [
     `,
     phrase: 'A la tarda pot ploure, i també pot haver-hi festa.',
     formula: '◇p ∧ ◇r',
+    pieces: [
+      ['◇p', 'A la tarda pot ploure'],
+      ['∧ ◇r', 'i també pot haver-hi festa']
+    ],
+    means: { '◇': 'a la tarda pot passar que' },
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false, r: false }, show: ['p'] },
@@ -2224,7 +2269,12 @@ const MISSIONS = [
       ${curious('I si no surt cap fletxa? Aleshores <code>□</code> sempre és cert, perquè no hi ha cap targeta que falli. És com la promesa del paraigua un dia que no plou!')}
     `,
     phrase: 'Segur que plourà. Pots portar paraigua, però també pots no portar-ne.',
-    formula: '□p ∧ ◇q ∧ ¬□q',
+    formula: '□p ∧ ◇q ∧ ◇¬q',
+    pieces: [
+      ['□p', 'Segur que plourà'],
+      ['∧ ◇q', 'i pots portar paraigua'],
+      ['∧ ◇¬q', 'però també pots no portar-ne']
+    ],
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false, q: false }, show: ['p'] },
@@ -2289,6 +2339,12 @@ const MISSIONS = [
     `,
     phrase: 'Segur que podràs anar a la festa.',
     formula: '□◇r',
+    pieces: [
+      ['□', 'Segur que'],
+      ['◇', 'pots anar a un lloc on'],
+      ['r', 'hi ha festa']
+    ],
+    means: { '◇': 'pots anar a un lloc on' },
     arrows: [['w2', 'w4'], ['w3', 'w4']],
     model: {
       worlds: [
@@ -2347,6 +2403,10 @@ const MISSIONS = [
     `,
     phrase: 'Al matí no plou, però segur que plourà.',
     formula: '¬p ∧ □p',
+    pieces: [
+      ['¬p', 'Al matí no plou'],
+      ['∧ □p', 'però segur que plourà']
+    ],
     arrows: [['w1', 'w1']],
     model: {
       worlds: [
@@ -2395,7 +2455,14 @@ const MISSIONS = [
       ${curious('El quadrat i el diamant serveixen per a moltes coses. Per al que <strong>creus</strong>: <code>□</code> n\'estàs segur, <code>◇</code> creus que pot ser. Per a les <strong>normes</strong>: <code>□</code> és obligatori, <code>◇</code> està permès. Per al <strong>temps</strong>: <code>□</code> és sempre, <code>◇</code> és algun dia. I per dir que algú <strong>sap</strong> una cosa, la targeta «De debò» també ha de tenir la fletxa ↺: es pot estar segur d\'una cosa falsa, però no es pot saber!')}
     `,
     phrase: 'Hi ha festa, però l\'Astra té dubtes.',
-    formula: 'r ∧ ◇r ∧ ¬□r',
+    formula: 'r ∧ ◇r ∧ ◇¬r',
+    pieces: [
+      ['r', 'Hi ha festa'],
+      ['∧ ◇r', 'però l\'Astra creu que potser n\'hi ha'],
+      ['∧ ◇¬r', 'i també creu que potser no n\'hi ha']
+    ],
+    means: { '◇': 'l\'Astra creu que potser' },
+    symbolsNote: 'Tenir dubtes és això: creure que potser sí i que potser no.',
     model: {
       worlds: [
         { id: 'w1', name: '🏠 De debò', row: 1, props: { r: false }, edit: ['r'] },
@@ -2424,7 +2491,7 @@ const MISSIONS = [
             ? 'Toca «🚫 Sense festa» a la Idea A o a la Idea B.'
             : 'Toca «🎉 Hi ha festa» a la Idea A o a la Idea B. Només en una!',
           point: [{ world: 'w2', prop: 'r' }, { world: 'w3', prop: 'r' }],
-          done: is('◇r ∧ ¬□r')
+          done: is('◇r ∧ ◇¬r')
         }
       ];
     },
@@ -2440,6 +2507,11 @@ const BUILDER_CHALLENGES = [
     xp: 60,
     phrase: 'A la tarda pot ploure, però no és segur.',
     formula: '◇p ∧ ¬□p',
+    pieces: [
+      ['◇p', 'A la tarda pot ploure'],
+      ['∧ ¬□p', 'però no és segur que plogui']
+    ],
+    means: { '◇': 'a la tarda pot passar que' },
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
@@ -2469,6 +2541,11 @@ const BUILDER_CHALLENGES = [
     xp: 90,
     phrase: 'A la tarda pot ploure, i a més és segur.',
     formula: '◇p ∧ □p',
+    pieces: [
+      ['◇p', 'A la tarda pot ploure'],
+      ['∧ □p', 'i a més és segur que plourà']
+    ],
+    means: { '◇': 'a la tarda pot passar que' },
     arrows: [['w1', 'w2'], ['w1', 'w3']],
     model: {
       worlds: [
@@ -2497,8 +2574,13 @@ const BUILDER_CHALLENGES = [
     id: 'c4',
     title: 'Tria bé la ruta',
     xp: 120,
-    phrase: 'Només una ruta porta a la festa.',
+    phrase: 'Potser podràs anar a la festa, però no és segur.',
     formula: '◇◇r ∧ ¬□◇r',
+    pieces: [
+      ['◇◇r', 'Potser podràs anar a la festa'],
+      ['∧ ¬□◇r', 'però no és segur que hi puguis anar']
+    ],
+    means: { '◇': 'pots anar a un lloc on' },
     arrows: [['w2', 'w4'], ['w3', 'w4']],
     model: {
       worlds: [
@@ -2527,14 +2609,20 @@ const BUILDER_CHALLENGES = [
         done: is('◇◇r ∧ ¬□◇r')
       }];
     },
-    win: 'Si tries bé, arribes a la festa 🎉. Però no és segur: amb l\'altra ruta no hi arribes.'
+    win: 'Si tries bé la ruta, podràs anar a la festa 🎉. Però no és segur: amb l\'altra ruta no hi arribes.'
   },
   {
     id: 'c5',
     title: 'Un pas i dos passos',
     xp: 140,
-    phrase: 'A un pas, segur que plou. A dos passos, no.',
-    formula: '□p ∧ ◇◇¬p',
+    phrase: 'A un pas, segur que plou. A dos passos, no és segur.',
+    formula: '□p ∧ ¬□□p',
+    pieces: [
+      ['□p', 'A un pas, segur que plou'],
+      ['∧ ¬□□p', 'i a dos passos no és segur que plogui']
+    ],
+    means: { '□': 'a un pas, segur que' },
+    symbolsNote: 'Cada quadrat és un pas: □□ vol dir «a dos passos, segur que».',
     arrows: [['w1', 'w3']],
     model: {
       worlds: [
@@ -2564,7 +2652,7 @@ const BUILDER_CHALLENGES = [
         }
       ];
     },
-    win: 'Amb un pas només pots arribar a Demà, i allà plou 🌧️: és segur. Amb dos passos arribes a Demà passat, i allà no plou ☀️.'
+    win: 'Amb un pas només pots arribar a Demà, i allà plou 🌧️: és segur. Amb dos passos arribes a Demà passat, i allà no plou ☀️: ja no és segur.'
   },
   {
     id: 'c2',
@@ -2767,22 +2855,22 @@ const QUIZ_BANK = [
   },
   {
     id: 'q04',
-    q: 'Quan es trenca la promesa p → q ("Si plou, agafo el paraigua")?',
+    q: 'Quan es trenca la promesa p → q ("Si plou, porto paraigua")?',
     options: [
-      'Quan plou i no agafes el paraigua.',
-      'Quan no plou i no agafes el paraigua.',
-      'Quan plou i sí que agafes el paraigua.',
-      'Quan no plou i agafes el paraigua igualment.'
+      'Quan plou i no portes paraigua.',
+      'Quan no plou i no portes paraigua.',
+      'Quan plou i sí que portes paraigua.',
+      'Quan no plou i portes paraigua igualment.'
     ],
     correct: 0,
-    explain: 'p → q només és falsa quan p és cert i q és fals: plou i surts sense paraigua.'
+    explain: 'p → q només és falsa quan p és cert i q és fals: plou i no portes paraigua.'
   },
   {
     id: 'q05',
-    q: 'Avui no plou i no portes paraigua. Què val p → q ("Si plou, agafo el paraigua")?',
+    q: 'Avui no plou i no portes paraigua. Què val p → q ("Si plou, porto paraigua")?',
     options: [
       'CERT: la promesa no s\'ha trencat.',
-      'FALS: no has agafat el paraigua.',
+      'FALS: no portes paraigua.',
       'FALS: la promesa demanava que plogués.',
       'No té cap valor fins que plogui.'
     ],
@@ -2829,7 +2917,7 @@ const QUIZ_BANK = [
     id: 'q09',
     q: 'Ara no plou. Només surten fletxes cap a A i B, i a totes dues plou. Què val □p a Ara?',
     options: [
-      'CERT: plou a tots els connectats.',
+      'CERT: plou allà on van les fletxes.',
       'FALS: ara mateix no està plovent.',
       'FALS: caldria que plogués a tot el dibuix.',
       'No es pot saber sense conèixer q.'
@@ -3125,7 +3213,7 @@ const LAB_PRESETS = [
   },
   {
     id: 'counter_t',
-    name: '🌅 Matí de Sol → Tarda de Pluja (Falla □p → p)',
+    name: '🌅 Matí sense Pluja → Tarda de Pluja (Falla □p → p)',
     formula: '□p → p',
     model: {
       worlds: [
@@ -3589,7 +3677,7 @@ function refreshLabEvaluation(animateRay = false) {
     errEl.classList.add('hidden');
 
     document.getElementById('lab-catalan-translation').innerHTML =
-      `🗣️ <strong>En català planer:</strong> «${formulaToCatalan(currentLabAST)}»`;
+      `🗣️ <strong>En català:</strong> «${formulaToCatalan(currentLabAST)}»`;
 
     const truthMap = evaluateAllWorlds(currentLabAST, labGraph.model);
     labGraph.setTruthMap(truthMap);
@@ -3624,6 +3712,8 @@ function refreshLabEvaluation(animateRay = false) {
     errEl.textContent = `⚠️ ${err.message}`;
     errEl.classList.remove('hidden');
     document.getElementById('lab-catalan-translation').innerHTML = '';
+    document.getElementById('lab-trace-title').textContent = 'Revisa la fórmula';
+    document.getElementById('lab-trace-body').textContent = '';
     document.getElementById('lab-subformula-steps').innerHTML = '';
     labGraph.setTruthMap(null);
   }
@@ -3638,7 +3728,7 @@ function renderFramePropertiesPanel() {
     { key: 'serial', name: 'Serial (D)', desc: 'De cada escenari surt ≥ 1 camí possible', ok: props.serial },
     { key: 'symmetric', name: 'Simètrica (B)', desc: 'Tots els camins són d\'anada i tornada', ok: props.symmetric },
     { key: 'transitive', name: 'Transitiva (4)', desc: 'Dreceres directes a→b→c ⇒ a→c', ok: props.transitive },
-    { key: 's5', name: 'Universal (S5)', desc: 'Connecta tots els escenaris amb tots', ok: props.reflexive && props.symmetric && props.transitive && labGraph.model.edges.length === labGraph.model.worlds.length ** 2 }
+    { key: 's5', name: 'Equivalència (S5)', desc: 'Reflexiva, simètrica i transitiva alhora', ok: props.reflexive && props.symmetric && props.transitive }
   ];
 
   const container = document.getElementById('lab-frame-props');
@@ -3983,10 +4073,10 @@ function renderZeroSimulator() {
     },
     {
       sym: 'p → q',
-      name: 'Promesa ("Si plou, agafo el paraigua")',
+      name: 'Promesa ("Si plou, portes paraigua")',
       val: !zeroP || zeroQ,
       why: zeroP && !zeroQ
-        ? 'Promesa TRENCADA! Plou i has sortit sense paraigua (acabes xop)!'
+        ? 'Promesa TRENCADA! Plou i no portes paraigua!'
         : !zeroP
           ? 'Com que NO plou, no has trencat la promesa (CERT)!'
           : 'Plou i portes el paraigua: promesa complerta (CERT)!'

@@ -10,6 +10,18 @@ const PROP_TEXT = {
   r: { on: ['🎉', 'Hi ha festa'], off: ['🚫', 'Sense festa'] }
 };
 
+// Què vol dir cada signe quan s'ensenya la fórmula. Una pràctica ho pot concretar amb "means".
+const SIGNS = {
+  p: 'plou',
+  q: 'portes paraigua',
+  r: 'hi ha festa',
+  '¬': 'no',
+  '∧': 'i',
+  '→': 'si…, aleshores…',
+  '◇': 'pot passar que',
+  '□': 'segur que'
+};
+
 const ARROW_COLOR = '#4f46e5';
 const GHOST_COLOR = '#94a3b8';
 let boardCount = 0;
@@ -211,7 +223,7 @@ export class Practice {
         <div class="pr-count"></div>
         <p class="pr-ask"></p>
         <p class="pr-help" hidden></p>
-        <details class="pr-symbols" hidden><summary>✏️ Com s'escriu amb símbols?</summary><p></p></details>
+        <details class="pr-symbols" hidden><summary>✏️ Com s'escriu amb símbols?</summary><div class="pr-symbols-body"></div></details>
       </div>
       <div class="pr-board"></div>
       <div class="pr-actions">
@@ -300,12 +312,25 @@ export class Practice {
     this.reveal('.is-pointed');
   }
 
+  // La fórmula sencera, què vol dir cada tros i què vol dir cada signe que hi surt (i cap més)
+  symbolsHtml() {
+    const { formula, pieces, symbolsNote, phrase } = this.task;
+    const means = { ...SIGNS, ...this.task.means };
+    if (phrase.includes('però')) means['∧'] = 'i» o «però';
+    const signs = Object.keys(means).filter(sign => formula.includes(sign));
+    const list = (rows) => rows.map(([code, text]) => `<li><code>${code}</code><span>${text}</span></li>`).join('');
+    return `
+      <p class="pr-formula"><code>${formula}</code></p>
+      ${pieces ? `<p>Tros a tros:</p><ul class="pr-pieces">${list(pieces)}</ul>` : ''}
+      ${symbolsNote ? `<p>${symbolsNote}</p>` : ''}
+      <p>Aquí, cada signe vol dir:</p>
+      <ul class="pr-pieces pr-signs">${list(signs.map(sign => [sign, `«${means[sign]}»`]))}</ul>`;
+  }
+
   finish() {
-    const { formula, phrase } = this.task;
     this.$('.pr-task').classList.add('is-won');
     this.$('.pr-symbols').hidden = false;
-    this.$('.pr-symbols p').innerHTML =
-      `<code>${formula}</code> es llegeix «${phrase}»<br><small>🌧️ <code>p</code> és «Plou», ☂️ <code>q</code> és «Portes paraigua» i 🎉 <code>r</code> és «Hi ha festa».</small>`;
+    this.$('.pr-symbols-body').innerHTML = this.symbolsHtml();
     this.act('help').hidden = true;
     this.act('next').hidden = false;
     this.onWin(this.task);

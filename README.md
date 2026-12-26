@@ -11,7 +11,7 @@ Aplicació interactiva, visual i gamificada en **català** per **aprendre lògic
 1. **Metàfora quotidiana 100% intuïtiva ("Finestres i Portes d'Escenaris Possibles")**:
    - `🌧️ p` = **Plou** *(si no plou, la targeta diu `☀️ No plou`)*
    - `☂️ q` = **Portes paraigua**
-   - `🎉 r` = **Fem festa**
+   - `🎉 r` = **Hi ha festa**
 2. **Ruta guiada des de zero (9 Missions, M0–M8)**:
    - **M0–M2 (Base proposicional)**: Cert/Fals (`p`), connectors (`¬`, `∧`, `∨`) i la implicació (`p → q`) explicada amb *«Si plou, porto paraigua»*.
    - **M3–M5 (Mons possibles i operadors modals)**: Escenaris alternatius connectats per fletxes, `◇` (*"pot passar en almenys un escenari"*), `□` (*"passarà segur a tots els escenaris"*) i veritat vàcua.

@@ -303,58 +303,57 @@ export function evaluateAllWorlds(ast, model) {
   return results;
 }
 
-// Tradueix qualsevol fórmula modal (AST) a una frase entenedora en català planer per a principiants
-export function formulaToCatalan(ast) {
+// Tradueix qualsevol fórmula modal (AST) a una frase en català.
+// "que" diu si la frase va darrere d'un «és possible que» o d'una negació: aleshores vol subjuntiu («que plogui»).
+export function formulaToCatalan(ast, que = false) {
   if (!ast) return '';
+  const verb = (indicative, subjunctive) => (que ? subjunctive : indicative);
   // Una peça composta va entre parèntesis: si no, p → (q ∧ r) i (p → q) ∧ r es llegirien igual
-  const part = (node) => {
-    const text = formulaToCatalan(node);
+  const part = (node, mood = que) => {
+    const text = formulaToCatalan(node, mood);
     return ['AND', 'OR', 'IMP', 'IFF'].includes(node.type) ? `(${text})` : text;
   };
   // «a I b I c» no necessita parèntesis
   const chain = (node, type) => (node.type === type ? [...chain(node.left, type), ...chain(node.right, type)] : [part(node)]);
   const propPhrase = {
-    p: 'plou 🌧️',
-    q: 'portes paraigua ☂️',
-    r: 'fem festa 🎉'
+    p: verb('plou', 'plogui'),
+    q: verb('portes paraigua', 'portis paraigua'),
+    r: verb('hi ha festa', 'hi hagi festa')
   };
 
   switch (ast.type) {
     case 'TOP':
-      return 'sempre és veritat (⊤)';
+      return `${verb('passa', 'passi')} una cosa que sempre és certa (⊤)`;
     case 'BOT':
-      return 'és una contradicció impossible (⊥)';
+      return `${verb('passa', 'passi')} una cosa que mai no és certa (⊥)`;
     case 'PROP':
-      return propPhrase[ast.name] || ast.name;
+      return `${propPhrase[ast.name]} ${PROP_META[ast.name].emoji}`;
     case 'NOT': {
-      if (ast.sub.type === 'PROP') {
-        const negProp = {
-          p: 'NO plou',
-          q: 'NO portes paraigua',
-          r: 'NO fem festa'
-        };
-        return negProp[ast.sub.name] || `no passa ${ast.sub.name}`;
+      const { sub } = ast;
+      if (sub.type === 'PROP') return `NO ${propPhrase[sub.name]}`;
+      if (sub.type === 'DIA') {
+        return `${verb('és', 'sigui')} IMPOSSIBLE (no passa a cap escenari on porta una fletxa) que [${formulaToCatalan(sub.sub, true)}]`;
       }
-      if (ast.sub.type === 'DIA') {
-        return `és IMPOSSIBLE (en cap escenari possible) que (${formulaToCatalan(ast.sub.sub)})`;
+      if (sub.type === 'BOX') {
+        return `NO ${verb('és', 'sigui')} SEGUR (falla en algun escenari on porta una fletxa) que [${formulaToCatalan(sub.sub, true)}]`;
       }
-      if (ast.sub.type === 'BOX') {
-        return `NO és segur al 100% (falla en algun escenari) que (${formulaToCatalan(ast.sub.sub)})`;
-      }
-      return `NO es compleix que (${formulaToCatalan(ast.sub)})`;
+      return `NO es ${verb('compleix', 'compleixi')} que [${formulaToCatalan(sub, true)}]`;
     }
     case 'DIA':
-      return `és POSSIBLE (passa en almenys 1 escenari connectat) que [${formulaToCatalan(ast.sub)}]`;
+      return `${verb('és', 'sigui')} POSSIBLE (passa almenys a un escenari on porta una fletxa) que [${formulaToCatalan(ast.sub, true)}]`;
     case 'BOX':
-      return `és SEGUR / NECESSARI (passa a tots els escenaris connectats) que [${formulaToCatalan(ast.sub)}]`;
+      return `${verb('és', 'sigui')} SEGUR (passa a tots els escenaris on porten les fletxes) que [${formulaToCatalan(ast.sub)}]`;
     case 'AND':
-      return chain(ast, 'AND').join(' I ALHORA ');
-    case 'OR':
-      return `o bé ${chain(ast, 'OR').join(', O BÉ ')}`;
+      return chain(ast, 'AND').join(' I ');
+    case 'OR': {
+      // La O de la lògica no exclou que passin totes: «o bé…, o bé…» faria entendre que sí
+      const parts = chain(ast, 'OR');
+      return `${parts.join(' O ')} (${parts.length > 2 ? 'una o més' : 'o totes dues coses'})`;
+    }
     case 'IMP':
-      return `SI ${part(ast.left)}, ALESHORES ${part(ast.right)}`;
+      return `SI ${part(ast.left, false)}, ALESHORES ${part(ast.right)}`;
     case 'IFF':
-      return `${part(ast.left)} SI I NOMÉS SI ${part(ast.right)}`;
+      return `${part(ast.left)} SI I NOMÉS SI ${part(ast.right, false)}`;
     default:
       return formatAST(ast);
   }
@@ -492,7 +491,9 @@ export function explainAtWorld(ast, model, worldId) {
   const marks = markArrows(ast, model, worldId);
   let bodyHtml = '';
 
-  if (ast.type === 'PROP') {
+  if (ast.type === 'TOP' || ast.type === 'BOT') {
+    bodyHtml = `<code>${pretty}</code> és sempre <strong>${result ? 'CERT' : 'FALS'}</strong>, a qualsevol escenari.`;
+  } else if (ast.type === 'PROP') {
     const meta = PROP_META[ast.name] || { emoji: '✨', label: ast.name };
     bodyHtml = result
       ? `A <strong>${world.name}</strong>, <strong>${meta.emoji} ${meta.label} (${ast.name})</strong> és <strong>SÍ (CERT)</strong>!`
@@ -517,7 +518,7 @@ export function explainAtWorld(ast, model, worldId) {
     const subPretty = formatAST(ast.sub);
 
     if (acc.length === 0) {
-      bodyHtml = `Cas especial! 🌀 Des de <strong>${world.name}</strong> <strong>no surt cap camí</strong> cap a cap altre escenari! Com que no hi ha cap escenari possible on <code>${subPretty}</code> falli, <strong>□ (Necessari)</strong> es dóna per <strong>CERT (veritat vàcua)</strong>!`;
+      bodyHtml = `Cas especial! 🌀 Des de <strong>${world.name}</strong> <strong>no surt cap camí</strong> cap a cap altre escenari! Com que no hi ha cap escenari possible on <code>${subPretty}</code> falli, <strong>□ (Necessari)</strong> es dona per <strong>CERT (veritat vàcua)</strong>!`;
     } else {
       if (result) {
         const names = acc.map(w => w.name).join(', ');
@@ -629,11 +630,8 @@ export function enforceFrameProperty(model, prop) {
       }
     }
   } else if (prop === 's5') {
-    for (const a of ids) {
-      for (const b of ids) {
-        addEdge(a, b);
-      }
-    }
+    // Equivalència: les fletxes justes. No cal connectar grups d'escenaris que no es toquen
+    ['reflexive', 'symmetric', 'transitive'].forEach(step => { added += enforceFrameProperty(model, step); });
   }
 
   return added;
