@@ -1,14 +1,38 @@
 # DOSSIER D'AUDITORIA COMPLETA — MULTIVERS MODAL (Lògica Modal des de Zero)
 
-- **URL de l'app interactiva en viu:** https://sergicas.github.io/multivers-modal/
-- **Repositori GitHub:** https://github.com/sergicas/multivers-modal
-- **Públic i objectiu:** Aplicació educativa gamificada en català adreçada a un públic jove per aprendre lògica modal des de zero absolut, amb versió web i versió nativa iOS (iPhone WKWebView).
+- **Versió:** 26 de desembre de 2026
+- **App en viu:** https://sergicas.github.io/multivers-modal/
+- **Repositori:** https://github.com/sergicas/multivers-modal
+- **Què és:** joc educatiu en català perquè nens i joves aprenguin lògica modal des de zero. Web i app d'iPhone (la mateixa web dins d'un `WKWebView`).
+- **Contingut:** 9 missions (M0–M8), 5 reptes, 48 preguntes, un Laboratori per dibuixar models i un Grimori de consulta.
 
-## Punts suggerits per a l'auditoria
-1. **Rigor formal i semàntic (`js/logic-engine.js`)**: Correctesa del tokenitzador, parser recursiu descendent (precedència i associativitat de `→`), avaluació en models de Kripke (`□`, `◇`, veritat vàcua), verificació i clausura de propietats dels marcs (Reflexiva T, Serial D, Simètrica B, Transitiva S4, Universal S5), traductor a català planer i desglossament de subfórmules.
-2. **Disseny pedagògic i progressió des de zero (`js/missions-data.js`)**: Coherència de la metàfora quotidiana (`p` = Plou, `q` = Portes paraigua, `r` = Hi ha festa; targetes i fletxes), claredat de les 9 missions (M0–M8) i dels 5 reptes: a cada pas, un nen ha d'entendre què se li demana sense ajuda. Preguntes amb paraules i preguntes amb símbols.
-3. **UX/UI, accessibilitat i adaptació mòbil/iPhone (`index.html`, `js/practice.js`, `js/graph-view.js`, `css/styles.css`, `App.swift`)**: Llegibilitat del tema clar, pràctica guiada amb una instrucció cada vegada, dibuix del laboratori al mòbil, selector de mida de lletra (`Aa`) i persistència `localStorage`.
-4. **Qualitat del codi, casos límit o possibles bugs i recomanacions de millora prioritzades.**
+## Com fer l'auditoria
+- Llegeix el fitxer sencer: són unes 7.200 línies i el CSS i `App.swift` van al final. Si només n'has pogut llegir una part, digues quina. Cada fitxer també es pot obrir per separat a `https://raw.githubusercontent.com/sergicas/multivers-modal/main/` seguit del nom (per exemple, `js/missions-data.js`).
+- Si pots, obre l'app i juga-hi. Digues què has provat de debò i què només has deduït del codi.
+- Per a cada problema: gravetat (alta, mitjana o baixa), fitxer i text o funció exactes, com es reprodueix, per què és un problema i com l'arreglaries.
+- Si dius que una fórmula o una explicació lògica és falsa, dona'n un contramodel: targetes, fletxes i què hi ha a cada targeta.
+- No inventis problemes per fer llista. Si una part està bé, digues-ho.
+
+## Què cal mirar, per ordre
+1. **Un nen entén què se li demana?** Fes les 9 missions i els 5 reptes com si tinguessis 9 anys i no sabessis lògica. Marca cada frase, botó o instrucció que no s'entengui a la primera o que no digui què s'ha de fer.
+2. **Les traduccions a fórmules són fidels?** No n'hi ha prou que la fórmula sigui equivalent a la frase: n'ha de seguir les parts, i cada signe ha de tenir el significat que s'hi explica. Compara `phrase`, `formula`, `pieces` i `means` a `js/missions-data.js`.
+3. **Les preguntes són correctes?** Mira que cada una tingui una sola resposta bona, que l'explicació sigui certa i que no s'encerti per pistes com la llargada.
+4. **La lògica és correcta?** `js/logic-engine.js`: lectura de fórmules (precedència, associativitat de `→`), avaluació en models de Kripke, veritat vàcua, propietats dels marcs i botons que les imposen (T, D, B, S4 i S5 com a relació d'equivalència), i lectura de les fórmules en català.
+5. **Es fa servir bé?** Mòbil, lletra gran (`Aa`), teclat, lector de pantalla, contrast i progrés desat.
+6. **El català és correcte i natural?**
+7. **El codi té errors** o casos límit mal resolts?
+
+## Què s'ha canviat fa poc (comprova que estigui ben fet)
+- Les pràctiques es van refer: una frase per fer certa, una sola ordre cada vegada i els símbols al final.
+- Les fórmules de les pràctiques s'expliquen tros a tros. Van canviar la missió 5, la missió 8 i els reptes tercer i quart.
+- El Laboratori llegeix la O com a inclusiva i posa els verbs en subjuntiu quan toca.
+- El botó S5 fa una relació d'equivalència, sense connectar totes les targetes.
+
+## Què ja sabem que falta
+- El Laboratori i el Grimori fan servir un llenguatge més tècnic que les missions.
+- El dibuix del Laboratori no es pot fer servir amb el teclat, i el seu text no creix amb `Aa`.
+- L'app no mostra la propietat euclidiana.
+- No s'ha provat amb VoiceOver ni amb nens de debò.
 
 ---
 
