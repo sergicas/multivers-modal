@@ -949,7 +949,7 @@ code {
 .pr-board {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 0 12px;
   justify-items: center;
   align-items: start;
@@ -975,25 +975,6 @@ code {
   color: #3730a3;
 }
 
-.detective-verdict-row {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-top: 10px;
-}
-
-.detective-verdict-row[hidden] {
-  display: none;
-}
-
-.btn-verdict {
-  flex: 1 1 150px;
-  min-height: 48px;
-  padding: 10px 16px;
-  font-size: 1rem;
-  border-radius: 14px;
-}
-
 .btn-verdict-yes {
   background: #dcfce7;
   color: #14532d;
@@ -1008,9 +989,15 @@ code {
   border-bottom-width: 4px;
 }
 
-.btn-verdict.is-wrong-verdict {
+[data-verdict].is-wrong-verdict {
   opacity: 0.55;
   text-decoration: line-through;
+}
+
+/* Quan cal triar una targeta, es pot tocar tota */
+.pr-card.is-pickable {
+  border-color: #ca8a04;
+  cursor: pointer;
 }
 
 .pr-pick-btn {
@@ -1497,58 +1484,66 @@ code {
 }
 
 .pb-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 6px;
   margin-bottom: 8px;
-  font-size: 0.9rem;
-}
-
-.pb-header span {
-  color: var(--text-muted);
-  font-size: 0.82rem;
+  font-size: 0.95rem;
 }
 
 .pb-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
 }
 
-.pb-chip {
-  min-height: 38px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1.5px solid #c7d2fe;
+.pb-field {
+  display: grid;
+  gap: 3px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+/* 16 px com a mínim: amb menys, l'iPhone amplia la pàgina en tocar-ho */
+.pb-select {
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 10px;
+  border-radius: 13px;
+  border: 2px solid #6366f1;
+  border-bottom-width: 5px;
   background: #ffffff;
   color: var(--text-main);
   font-family: var(--font-body);
-  font-size: 0.85rem;
+  font-size: max(16px, 0.95rem);
   font-weight: 800;
   cursor: pointer;
-  transition: all 0.15s ease;
 }
 
-.pb-chip:hover {
-  border-color: var(--purple);
-  background: #eef2ff;
+.pb-result {
+  margin-top: 10px;
+  padding: 7px 11px;
+  border-radius: 11px;
+  background: #e2e8f0;
+  font-weight: 700;
+  line-height: 1.4;
 }
 
-.pb-chip.active {
-  background: #4f46e5;
-  color: #ffffff;
-  border-color: #4f46e5;
+.pb-result.is-ok {
+  background: #bbf7d0;
+  color: #14532d;
 }
 
-.pb-chip.pb-what.active {
-  background: #0e7490;
-  border-color: #0e7490;
+.pb-result.is-err {
+  background: #ffe4e6;
+  color: #9f1239;
 }
 
-.pb-chip:focus-visible,
+.pb-tip {
+  margin-top: 6px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.pb-select:focus-visible,
 .btn:focus-visible,
 .arena-tab-btn:focus-visible,
 .step-pill:focus-visible,
@@ -2793,8 +2788,44 @@ code {
     column-gap: 10px;
   }
 
+  /* Laboratori: primer la frase i el dibuix; les eines i la fórmula amb símbols, després */
+  .lab-main-card {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .lab-main-card > .lab-stage { order: 1; }
+  .lab-main-card > .toolbar-row { order: 2; }
+  .lab-main-card > .lab-cards { order: 3; }
+  .lab-main-card > .formula-bar-wrap { order: 4; }
+  .lab-main-card > .trace-box { order: 5; }
+
+  .lab-main-card > .toolbar-row,
+  .lab-main-card > .formula-bar-wrap {
+    margin-top: 14px;
+  }
+
+  .pb-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pb-field {
+    font-size: 0.8rem;
+    gap: 1px;
+  }
+
+  /* Mentre no hi ha cap botó, la barra fixa no ha de tapar el dibuix */
+  .pr-actions:not(:has(> :not([hidden]))) {
+    display: none;
+  }
+
+  .phrase-builder-box {
+    padding: 10px 11px;
+    margin-bottom: 10px;
+  }
+
   /* Que els botons fixos de baix no tapin el que assenyala l'ajuda */
-  .is-pointed, .pr-task {
+  .is-pointed, .pr-task, .pr-board {
     scroll-margin-bottom: calc(var(--nav-h) + var(--action-h) + var(--safe-b) + 16px);
   }
 
@@ -2803,11 +2834,18 @@ code {
     flex-wrap: wrap;
   }
 
+  /* Els tres modes, sempre en una sola fila: cada fila de més amaga un tros del dibuix */
+  #tab-arena .arena-mode-switcher {
+    flex-wrap: nowrap;
+  }
+
   #tab-arena .arena-tab-btn {
     flex: 1 1 auto;
-    padding: 9px 12px;
-    font-size: 0.88rem;
+    min-width: 0;
+    padding: 9px 4px;
+    font-size: min(0.84rem, 4.2vw);
     text-align: center;
+    white-space: nowrap;
   }
 
   #tab-arena .arena-mode-switcher,
@@ -2856,6 +2894,20 @@ code {
 @media (max-width: 400px) {
   .rank-pill {
     display: none;
+  }
+
+  .pr-row {
+    font-size: min(0.84rem, 5.6vw);
+  }
+
+  .pr-actions .btn-lg {
+    padding: 8px 10px;
+    font-size: min(1.08rem, 6vw);
+  }
+
+  .pr-actions [data-act="reset"] {
+    padding: 0;
+    font-size: 0;
   }
 }
 

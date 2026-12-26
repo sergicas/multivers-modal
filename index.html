@@ -164,27 +164,17 @@
         <div class="card lab-main-card">
           <!-- Constructor de frases amb paraules (pont amigable per a nens cap als símbols) -->
           <div class="phrase-builder-box" aria-label="Constructor de frases amb paraules">
-            <div class="pb-header">
-              <strong>🧩 Construeix una frase amb paraules</strong>
-              <span>Toca un bloc de cada fila per provar-la al teu dibuix!</span>
+            <div class="pb-header"><strong>🧩 Fes una frase i mira si és certa</strong></div>
+            <div class="pb-row">
+              <label class="pb-field">1. Tria com comença
+                <select id="pb-mode" class="pb-select"></select>
+              </label>
+              <label class="pb-field">2. Tria com continua
+                <select id="pb-what" class="pb-select"></select>
+              </label>
             </div>
-            <div class="pb-row" role="group" aria-label="Com ha de passar">
-              <button type="button" class="pb-chip" data-pb-mode="here" aria-pressed="false">📍 Aquí mateix</button>
-              <button type="button" class="pb-chip" data-pb-mode="dia" aria-pressed="false">💎 Pot passar que…</button>
-              <button type="button" class="pb-chip" data-pb-mode="box" aria-pressed="false">🛡️ Segur que…</button>
-              <button type="button" class="pb-chip active" data-pb-mode="maybe" aria-pressed="true">🤔 Pot passar, però no és segur</button>
-              <button type="button" class="pb-chip" data-pb-mode="imp" aria-pressed="false">🚫 No pot passar que…</button>
-              <button type="button" class="pb-chip" data-pb-mode="surecan" aria-pressed="false">🌈 Segur que podràs…</button>
-            </div>
-            <div class="pb-row" role="group" aria-label="Què hi passa">
-              <button type="button" class="pb-chip pb-what active" data-pb-what="p" aria-pressed="true">🌧️ plou</button>
-              <button type="button" class="pb-chip pb-what" data-pb-what="notp" aria-pressed="false">☀️ no plou</button>
-              <button type="button" class="pb-chip pb-what" data-pb-what="q" aria-pressed="false">☂️ portes paraigua</button>
-              <button type="button" class="pb-chip pb-what" data-pb-what="r" aria-pressed="false">🎉 hi ha festa</button>
-              <button type="button" class="pb-chip pb-what" data-pb-what="pandr" aria-pressed="false">🌧️+🎉 plou i festa</button>
-              <button type="button" class="pb-chip pb-what" data-pb-what="porr" aria-pressed="false">🌧️/🎉 plou o festa</button>
-              <button type="button" class="pb-chip pb-what" data-pb-what="pimpq" aria-pressed="false">☂️ si plou, paraigua</button>
-            </div>
+            <p class="pb-result" id="pb-result" role="status"></p>
+            <p class="pb-tip">Toca SÍ o NO al dibuix i mira si canvia.</p>
           </div>
 
           <div class="formula-bar-wrap">
@@ -280,7 +270,7 @@
     <section id="tab-arena" class="tab-panel">
       <div class="arena-mode-switcher">
         <button class="arena-tab-btn active" data-amode="builder">🏗️ Construeix</button>
-        <button class="arena-tab-btn" data-amode="detective">🕵️ Té raó en Krip?</button>
+        <button class="arena-tab-btn" data-amode="detective">🕵️ Detectiu</button>
         <button class="arena-tab-btn" data-amode="quiz">⚡ Preguntes</button>
       </div>
 
@@ -416,7 +406,7 @@
             <ul class="duality-list">
               <li><strong>«No pot ploure»</strong> <span>= «Segur que no plourà»</span></li>
               <li><strong>«No és segur que plogui»</strong> <span>= «Pot passar que no plogui»</span></li>
-              <li><strong>«Pot ploure»</strong> <span>= «No és segur que faci sol»</span></li>
+              <li><strong>«Pot ploure»</strong> <span>= «No és segur que no plogui»</span></li>
               <li><strong>«Segur que plourà»</strong> <span>= «No pot ser que no plogui»</span></li>
             </ul>
           </div>
@@ -434,7 +424,7 @@
               </div>
               <div class="flavor-item">
                 <strong>🎲 Normes d'un joc</strong>
-                <p>Diferenciar les jugades <em>obligatòries</em> (segures) de les jugades <em>permeses</em> (que poden passar).</p>
+                <p>Diferenciar les jugades <em>obligatòries</em> (les has de fer) de les <em>permeses</em> (les pots fer, si vols).</p>
               </div>
               <div class="flavor-item">
                 <strong>🚀 Robots i videojocs</strong>
@@ -509,7 +499,7 @@
                     <td><strong>K5</strong></td>
                     <td><code>◇p → □◇p</code></td>
                     <td><strong>Euclidiana:</strong> si <code>a→b</code> i <code>a→c</code>, aleshores <code>b→c</code></td>
-                    <td> En creences: si creus que alguna cosa és possible, n'estàs segur.</td>
+                    <td>En creences: si creus que una cosa és possible, estàs segur que és possible.</td>
                   </tr>
                   <tr>
                     <td><strong>B</strong></td>

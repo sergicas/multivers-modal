@@ -18,7 +18,7 @@ Aplicació interactiva, visual i gamificada en **català** per **aprendre lògic
    - **M7–M9 (Salts dobles, Sistemes de Kripke i Aplicacions)**: Combinació d'operadors (`□◇r`), la fletxa que fa la volta `↺` (`□p → p`, Sistemes K vs T) i lògica epistèmica (estar segur o tenir dubtes).
 3. **Pràctica guiada amb exploració lliure** (`js/practice.js`): una frase per fer certa, ajuda sota demanda i símbols explicats tros a tros al final. Un cop superada, el tauler queda obert per experimentar què canvia si es toquen els botons.
 4. **Traductor automàtic a català planer i desglossament pas a pas** de qualsevol fórmula modal (també dins de `□` i `◇`).
-5. **Laboratori amb constructor de frases amb paraules** (més regles T, D, B, 4, Euclidiana 5 i S5), **9 reptes de construir** (inclosos reptes oberts), **8 casos de detectiu («Té raó en Krip?»)**, **49 preguntes** (amb dibuixos visuals i marcadors separats) i **Grimori amb Guia fàcil i vista d'experts**.
+5. **Laboratori amb constructor de frases amb paraules** (més regles T, D, B, 4, Euclidiana 5 i S5), **9 reptes de construir**, **8 casos de detectiu («Té raó en Krip?»)**, **49 preguntes** (amb dibuixos visuals i marcadors separats) i **Grimori amb Guia fàcil i vista d'experts**.
 6. **Adaptada a iPhone** (`mobile/ios/MultiversModal.xcodeproj` amb `WKWebView` offline i selector `Aa` de mida de lletra).
 
 ## 🛠️ Generar i compilar

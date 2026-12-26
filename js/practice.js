@@ -75,12 +75,14 @@ export class PracticeBoard {
   }
 
   handleClick(ev) {
-    const btn = ev.target.closest('button');
-    if (!btn) return;
-    if (btn.dataset.pick) {
-      this.onPickWorld?.(btn.dataset.pick);
+    // Quan cal triar una targeta, serveix tota la targeta i no només el botó
+    const card = ev.target.closest('.pr-card.is-pickable');
+    if (card) {
+      this.onPickWorld?.(card.dataset.card);
       return;
     }
+    const btn = ev.target.closest('button');
+    if (!btn) return;
     if (this.locked) return;
     if (btn.dataset.prop) {
       const { props } = this.model.worlds.find(w => w.id === btn.dataset.world);
@@ -146,7 +148,7 @@ export class PracticeBoard {
         : '';
 
     return `
-      <div class="pr-card ${world.props?.p ? 'is-rainy' : ''} ${world.row > 1 ? 'is-below' : ''} ${this.hasButtonAbove(world.row) ? 'has-button-above' : ''} ${isPicked ? 'is-picked-ok' : ''}" data-card="${world.id}"
+      <div class="pr-card ${world.props?.p ? 'is-rainy' : ''} ${world.row > 1 ? 'is-below' : ''} ${this.hasButtonAbove(world.row) ? 'has-button-above' : ''} ${isPicked ? 'is-picked-ok' : ''} ${canPick ? 'is-pickable' : ''}" data-card="${world.id}"
         style="grid-row:${world.row};grid-column:${world.col || '1 / -1'}">
         <div class="pr-card-name">${world.name}</div>
         ${world.text ? `<div class="pr-row">${world.text}</div>` : ''}
@@ -359,7 +361,7 @@ export class Practice {
     } else if (this.completed) {
       // Ja havia guanyat i ara està experimentant lliurement amb els botons!
       this.$('.pr-count').textContent = '🔬 Experimentant (ja tens el ✓ desat!)';
-      this.$('.pr-ask').textContent = `Ara la frase ha deixat de ser certa: ${this.step.ask}`;
+      this.$('.pr-ask').textContent = 'Ara la frase ja no és certa. Has vist quin canvi ho ha fet? Desfés-lo o continua provant.';
       tip.hidden = true;
     } else {
       this.$('.pr-count').textContent = (advanced ? '✅ Molt bé! Ara, el pas ' : '👉 Pas ') + `${pending + 1} de ${steps.length}`;
@@ -426,15 +428,13 @@ export class DetectivePractice {
       <div class="pr-task" aria-live="polite">
         <div class="pr-count"></div>
         <p class="pr-ask"></p>
-        <div class="detective-verdict-row">
-          <button type="button" class="btn btn-verdict btn-verdict-yes" data-verdict="true">👍 Sí, té raó!</button>
-          <button type="button" class="btn btn-verdict btn-verdict-no" data-verdict="false">👎 No, s'equivoca!</button>
-        </div>
         <p class="pr-help" hidden></p>
         <details class="pr-symbols" hidden><summary>✏️ Com s'escriu amb símbols?</summary><div class="pr-symbols-body"></div></details>
       </div>
       <div class="pr-board"></div>
       <div class="pr-actions">
+        <button type="button" class="btn btn-lg btn-verdict-yes" data-verdict="true">👍 Té raó</button>
+        <button type="button" class="btn btn-lg btn-verdict-no" data-verdict="false">👎 S'equivoca</button>
         <button type="button" class="btn btn-secondary btn-lg" data-act="reset" aria-label="Torna a començar">↺ Torna a provar</button>
         <button type="button" class="btn btn-primary btn-lg" data-act="next" hidden></button>
       </div>`;
@@ -471,13 +471,15 @@ export class DetectivePractice {
     badge.className = 'pr-status pr-detective-badge';
 
     this.$('.pr-task').classList.remove('is-won');
-    this.$('.pr-count').textContent = task.proofAsk ? '👉 Pas 1 de 2 · Veredicte' : '👉 Veredicte de detectiu';
-    this.$('.pr-ask').textContent = 'Mira bé les targetes i cap on van les fletxes. Té raó en Krip?';
-    this.$('.detective-verdict-row').hidden = false;
+    this.$('.pr-count').textContent = task.proofAsk ? '👉 Pas 1 de 2' : '👉 Fes de detectiu';
+    this.$('.pr-ask').textContent = task.model.edges.length
+      ? 'Mira les targetes i cap on van les fletxes. Té raó en Krip?'
+      : 'Mira la targeta. Té raó en Krip?';
     this.root.querySelectorAll('[data-verdict]').forEach(b => {
-      b.disabled = false;
+      b.hidden = false;
       b.classList.remove('is-wrong-verdict');
     });
+    this.$('[data-act="reset"]').hidden = true;
     this.$('.pr-help').hidden = true;
     this.$('.pr-symbols').hidden = true;
     this.$('.pr-symbols').open = false;
@@ -497,23 +499,25 @@ export class DetectivePractice {
       wrongBtn?.classList.add('is-wrong-verdict');
       help.textContent = `💡 Pista: ${this.task.wrongVerdictHint}`;
       help.hidden = false;
+      this.$('.pr-task').scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
       return;
     }
 
     sfx.playToggle(true);
     help.hidden = true;
-    this.$('.detective-verdict-row').hidden = true;
+    this.root.querySelectorAll('[data-verdict]').forEach(b => { b.hidden = true; });
 
     if (this.task.proofAsk && this.task.proofRight?.length) {
       this.phase = 'proof';
       const badge = this.$('.pr-status');
       badge.textContent = this.task.kripRight ? '👍 Té raó! On és la prova?' : '👎 S\'equivoca! On falla?';
-      this.$('.pr-count').textContent = '✅ Ben vist! Ara, el pas 2 de 2 · Toca la prova';
+      this.$('.pr-count').textContent = '✅ Ben vist! Ara, el pas 2 de 2';
       this.$('.pr-ask').textContent = this.task.proofAsk;
       this.board.pickableWorlds = this.task.proofTargets || this.task.model.worlds.map(w => w.id);
       this.board.render();
       const firstPick = this.board.container.querySelector('[data-pick]');
       firstPick?.focus({ preventScroll: true });
+      this.revealBoard();
     } else {
       this.winCase(null);
     }
@@ -531,11 +535,17 @@ export class DetectivePractice {
       help.textContent = `💡 ${this.task.wrongProofHint}`;
       help.hidden = false;
       this.board.render();
+      this.revealBoard();
       return;
     }
 
     help.hidden = true;
     this.winCase(worldId);
+  }
+
+  // Al mòbil, les targetes que s'han de tocar han de quedar senceres a la pantalla
+  revealBoard() {
+    this.$('.pr-board').scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
 
   winCase(pickedId) {
@@ -556,6 +566,7 @@ export class DetectivePractice {
 
     const nextBtn = this.$('[data-act="next"]');
     nextBtn.hidden = false;
+    this.$('[data-act="reset"]').hidden = false;
     this.onWin(this.task);
     nextBtn.focus({ preventScroll: true });
     this.$('.pr-task')?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });

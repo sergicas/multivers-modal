@@ -332,17 +332,17 @@ export function formulaToCatalan(ast, que = false) {
       const { sub } = ast;
       if (sub.type === 'PROP') return `NO ${propPhrase[sub.name]}`;
       if (sub.type === 'DIA') {
-        return `${verb('és', 'sigui')} IMPOSSIBLE (no passa a cap escenari on porta una fletxa) que [${formulaToCatalan(sub.sub, true)}]`;
+        return `${verb('és', 'sigui')} IMPOSSIBLE (no passa a cap targeta on porta una fletxa) que [${formulaToCatalan(sub.sub, true)}]`;
       }
       if (sub.type === 'BOX') {
-        return `NO ${verb('és', 'sigui')} SEGUR (falla en algun escenari on porta una fletxa) que [${formulaToCatalan(sub.sub, true)}]`;
+        return `NO ${verb('és', 'sigui')} SEGUR (falla en alguna targeta on porta una fletxa) que [${formulaToCatalan(sub.sub, true)}]`;
       }
       return `NO es ${verb('compleix', 'compleixi')} que [${formulaToCatalan(sub, true)}]`;
     }
     case 'DIA':
-      return `${verb('és', 'sigui')} POSSIBLE (passa almenys a un escenari on porta una fletxa) que [${formulaToCatalan(ast.sub, true)}]`;
+      return `${verb('és', 'sigui')} POSSIBLE (passa almenys a una targeta on porta una fletxa) que [${formulaToCatalan(ast.sub, true)}]`;
     case 'BOX':
-      return `${verb('és', 'sigui')} SEGUR (passa a tots els escenaris on porten les fletxes) que [${formulaToCatalan(ast.sub)}]`;
+      return `${verb('és', 'sigui')} SEGUR (passa a totes les targetes on porten les fletxes) que [${formulaToCatalan(ast.sub)}]`;
     case 'AND':
       return chain(ast, 'AND').join(' I ');
     case 'OR': {
@@ -525,8 +525,8 @@ export function explainAtWorld(ast, model, worldId) {
   if (!world || !ast) {
     return {
       result: false,
-      title: 'Selecciona un escenari',
-      html: 'Toca qualsevol targeta d\'escenari per analitzar-la pas a pas.',
+      title: 'Tria una targeta',
+      html: 'Toca qualsevol targeta per analitzar-la pas a pas.',
       scannedEdges: [],
       witnessWorlds: [],
       counterWorlds: []
@@ -543,7 +543,7 @@ export function explainAtWorld(ast, model, worldId) {
   let bodyHtml = '';
 
   if (ast.type === 'TOP' || ast.type === 'BOT') {
-    bodyHtml = `<code>${pretty}</code> és sempre <strong>${result ? 'CERT' : 'FALS'}</strong>, a qualsevol escenari.`;
+    bodyHtml = `<code>${pretty}</code> és sempre <strong>${result ? 'CERT' : 'FALS'}</strong>, a qualsevol targeta.`;
   } else if (ast.type === 'PROP') {
     const meta = PROP_META[ast.name] || { emoji: '✨', label: ast.name };
     bodyHtml = result
@@ -554,14 +554,14 @@ export function explainAtWorld(ast, model, worldId) {
     const subPretty = formatAST(ast.sub);
 
     if (acc.length === 0) {
-      bodyHtml = `<strong>◇ (És possible)</strong> busca <em>almenys un</em> camí possible que surti de <strong>${world.name}</strong> on passi <code>${subPretty}</code>. Però des de <strong>${world.name}</strong> <strong>no surt cap camí</strong>! Per tant, és <strong>FALS</strong>.`;
+      bodyHtml = `<strong>◇ (És possible)</strong> busca <em>almenys una</em> fletxa que surti de <strong>${world.name}</strong> i porti a una targeta on passi <code>${subPretty}</code>. Però de <strong>${world.name}</strong> <strong>no surt cap fletxa</strong>! Per tant, és <strong>FALS</strong>.`;
     } else {
       if (result) {
         const names = acc.filter(t => evaluateAST(ast.sub, model, t.id)).map(w => w.name).join(', ');
-        bodyHtml = `<strong>◇ (És possible)</strong> mira els escenaris possibles des de <strong>${world.name}</strong> i veu que <code>${subPretty}</code> es compleix a <strong>${names}</strong>! N'hi ha prou amb una porta possible perquè <code>${pretty}</code> sigui <strong>CERT</strong>! 🌟`;
+        bodyHtml = `<strong>◇ (És possible)</strong> mira les targetes on porten les fletxes de <strong>${world.name}</strong> i veu que <code>${subPretty}</code> es compleix a <strong>${names}</strong>! N'hi ha prou amb una targeta perquè <code>${pretty}</code> sigui <strong>CERT</strong>! 🌟`;
       } else {
         const names = acc.map(w => w.name).join(', ');
-        bodyHtml = `Hem mirat tots els escenaris possibles des de <strong>${world.name}</strong> (${names}), però en <strong>cap d'ells</strong> passa <code>${subPretty}</code>.`;
+        bodyHtml = `Hem mirat totes les targetes on porten les fletxes de <strong>${world.name}</strong> (${names}), però <code>${subPretty}</code> no passa a <strong>cap</strong>.`;
       }
     }
   } else if (ast.type === 'BOX') {
@@ -569,14 +569,14 @@ export function explainAtWorld(ast, model, worldId) {
     const subPretty = formatAST(ast.sub);
 
     if (acc.length === 0) {
-      bodyHtml = `Cas especial! 🌀 Des de <strong>${world.name}</strong> <strong>no surt cap camí</strong> cap a cap altre escenari! Com que no hi ha cap escenari possible on <code>${subPretty}</code> falli, <strong>□ (Necessari)</strong> es dona per <strong>CERT (veritat vàcua)</strong>!`;
+      bodyHtml = `Cas especial! 🌀 De <strong>${world.name}</strong> <strong>no surt cap fletxa</strong>! Com que no hi ha cap targeta on <code>${subPretty}</code> falli, <strong>□ (Necessari)</strong> es dona per <strong>CERT (veritat vàcua)</strong>!`;
     } else {
       if (result) {
         const names = acc.map(w => w.name).join(', ');
-        bodyHtml = `<strong>□ (És segur / necessari)</strong> comprova <strong>TOTS</strong> els escenaris possibles des de <strong>${world.name}</strong> (${names}). Passi el que passi es compleix <code>${subPretty}</code>, així que <code>${pretty}</code> és <strong>CERT</strong>! 🛡️`;
+        bodyHtml = `<strong>□ (És segur / necessari)</strong> mira <strong>TOTES</strong> les targetes on porten les fletxes de <strong>${world.name}</strong> (${names}). <code>${subPretty}</code> es compleix a totes, així que <code>${pretty}</code> és <strong>CERT</strong>! 🛡️`;
       } else {
         const badNames = acc.filter(t => !evaluateAST(ast.sub, model, t.id)).map(w => w.name).join(', ');
-        bodyHtml = `<strong>□ (És segur / necessari)</strong> exigeix que <code>${subPretty}</code> passi a <em>tots</em> els escenaris possibles des de <strong>${world.name}</strong>, però a <strong>${badNames}</strong> NO passa! Per tant, no és 100% segur (és <strong>FALS</strong>).`;
+        bodyHtml = `<strong>□ (És segur / necessari)</strong> exigeix que <code>${subPretty}</code> passi a <em>totes</em> les targetes on porten les fletxes de <strong>${world.name}</strong>, però a <strong>${badNames}</strong> NO passa! Per tant, no és 100% segur (és <strong>FALS</strong>).`;
       }
     }
   } else if (ast.type === 'NOT') {

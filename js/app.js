@@ -391,56 +391,78 @@ let currentLabAST = null;
 let pbMode = 'maybe';
 let pbWhat = 'p';
 
-const PB_WHAT_MAP = {
-  p: { expr: 'p', atom: true },
-  notp: { expr: '¬p', atom: true },
-  q: { expr: 'q', atom: true },
-  r: { expr: 'r', atom: true },
-  pandr: { expr: 'p ∧ r', atom: false },
-  porr: { expr: 'p ∨ r', atom: false },
-  pimpq: { expr: 'p → q', atom: false }
+// Com comença la frase. "mood" diu quina forma del verb demana el final: «Segur que plou», però «Pot passar que plogui».
+const PB_MODES = {
+  dia: { text: 'Pot passar que', mood: 'subj' },
+  box: { text: 'Segur que', mood: 'ind' },
+  maybe: { text: 'Pot passar, però no és segur, que', mood: 'subj' },
+  imp: { text: 'No pot passar que', mood: 'subj' },
+  here: { text: 'En aquesta targeta', mood: 'ind' },
+  surecan: { text: 'Segur que després podrà passar que', mood: 'subj' }
+};
+
+const PB_WHATS = {
+  p: { expr: 'p', icon: '🌧️', ind: 'plou', subj: 'plogui' },
+  notp: { expr: '¬p', icon: '☀️', ind: 'no plou', subj: 'no plogui' },
+  q: { expr: 'q', icon: '☂️', ind: 'portes paraigua', subj: 'portis paraigua' },
+  r: { expr: 'r', icon: '🎉', ind: 'hi ha festa', subj: 'hi hagi festa' },
+  pandr: { expr: 'p ∧ r', icon: '🌧️', ind: 'plou i hi ha festa', subj: 'plogui i hi hagi festa' },
+  porr: { expr: 'p ∨ r', icon: '🌧️', ind: 'plou o hi ha festa', subj: 'plogui o hi hagi festa' },
+  pimpq: { expr: 'p → q', icon: '☂️', ind: 'si plou, portes paraigua', subj: 'si plou, portis paraigua' }
 };
 
 function buildPhraseFormula(mode, whatKey) {
-  const { expr, atom } = PB_WHAT_MAP[whatKey] || PB_WHAT_MAP.p;
-  const wrap = (op) => atom ? `${op}${expr}` : `${op}(${expr})`;
-  if (mode === 'here') return expr;
-  if (mode === 'dia') return wrap('◇');
-  if (mode === 'box') return wrap('□');
-  if (mode === 'imp') return wrap('¬◇');
-  if (mode === 'maybe') return `${wrap('◇')} ∧ ${wrap('¬□')}`;
-  if (mode === 'surecan') return wrap('□◇');
-  return expr;
+  const { expr } = PB_WHATS[whatKey];
+  const wrap = (op) => (expr.includes(' ') ? `${op}(${expr})` : `${op}${expr}`);
+  return {
+    here: expr,
+    dia: wrap('◇'),
+    box: wrap('□'),
+    imp: wrap('¬◇'),
+    maybe: `${wrap('◇')} ∧ ${wrap('¬□')}`,
+    surecan: wrap('□◇')
+  }[mode];
 }
 
-function syncPhraseBuilderButtons(formulaStr) {
+function buildPhraseText(mode, whatKey) {
+  const { text, mood } = PB_MODES[mode];
+  const ending = PB_WHATS[whatKey][mood];
+  // «…que, si plou, portes paraigua»: la condició va entre comes
+  return `${text}${ending.startsWith('si ') && !text.endsWith(',') ? ',' : ''} ${ending}`;
+}
+
+// Posa els dos desplegables d'acord amb la fórmula. Si s'ha escrit amb símbols i no surt d'aquí, queden en blanc.
+function syncPhraseBuilder(formulaStr) {
   const clean = formulaStr.trim().replace(/\s+/g, ' ');
-  let matchedMode = null;
-  let matchedWhat = null;
-  for (const m of ['here', 'dia', 'box', 'maybe', 'imp', 'surecan']) {
-    for (const w of Object.keys(PB_WHAT_MAP)) {
-      if (buildPhraseFormula(m, w) === clean) {
-        matchedMode = m;
-        matchedWhat = w;
-        break;
-      }
+  let match = null;
+  for (const mode of Object.keys(PB_MODES)) {
+    for (const what of Object.keys(PB_WHATS)) {
+      if (buildPhraseFormula(mode, what) === clean) match = { mode, what };
     }
-    if (matchedMode) break;
   }
-  if (matchedMode) {
-    pbMode = matchedMode;
-    pbWhat = matchedWhat;
+  if (match) {
+    pbMode = match.mode;
+    pbWhat = match.what;
   }
-  document.querySelectorAll('[data-pb-mode]').forEach(btn => {
-    const on = btn.dataset.pbMode === matchedMode;
-    btn.classList.toggle('active', on);
-    btn.setAttribute('aria-pressed', String(on));
-  });
-  document.querySelectorAll('[data-pb-what]').forEach(btn => {
-    const on = btn.dataset.pbWhat === matchedWhat;
-    btn.classList.toggle('active', on);
-    btn.setAttribute('aria-pressed', String(on));
-  });
+  const { mood } = PB_MODES[pbMode];
+  const fill = (select, options, value) => {
+    select.innerHTML = (match ? '' : '<option value="" disabled>Tria…</option>')
+      + options.map(([key, text]) => `<option value="${key}">${text}</option>`).join('');
+    select.value = match ? value : '';
+  };
+  fill(document.getElementById('pb-mode'), Object.entries(PB_MODES).map(([key, m]) => [key, `${m.text}…`]), pbMode);
+  fill(document.getElementById('pb-what'), Object.entries(PB_WHATS).map(([key, w]) => [key, `${w.icon} ${w[mood]}`]), pbWhat);
+  return Boolean(match);
+}
+
+// La frase sencera i si és certa a la targeta triada
+function renderPhraseResult(fromBuilder, card, isTrue) {
+  const box = document.getElementById('pb-result');
+  const text = !card ? 'La fórmula no està ben escrita.'
+    : `A «${plainName(card).replace(/\s*\(w[₀-₉]+\)/, '')}», ${fromBuilder ? `la frase «${buildPhraseText(pbMode, pbWhat)}»` : 'la fórmula que has escrit'} és ${isTrue ? 'certa\u00a0✓' : 'falsa\u00a0✗'}.`;
+  if (box.textContent !== text) box.textContent = text;
+  box.classList.toggle('is-ok', Boolean(card) && isTrue);
+  box.classList.toggle('is-err', Boolean(card) && !isTrue);
 }
 
 function initLabSection() {
@@ -514,22 +536,17 @@ function initLabSection() {
   // Constructor de frases amb paraules
   const formulaInput = document.getElementById('lab-formula-input');
 
-  document.querySelectorAll('[data-pb-mode]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      sfx.playClick();
-      pbMode = btn.dataset.pbMode;
-      formulaInput.value = buildPhraseFormula(pbMode, pbWhat);
-      refreshLabEvaluation(true);
-    });
+  const onPhraseChange = () => {
+    formulaInput.value = buildPhraseFormula(pbMode, pbWhat);
+    refreshLabEvaluation(true);
+  };
+  document.getElementById('pb-mode').addEventListener('change', (ev) => {
+    pbMode = ev.target.value;
+    onPhraseChange();
   });
-
-  document.querySelectorAll('[data-pb-what]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      sfx.playClick();
-      pbWhat = btn.dataset.pbWhat;
-      formulaInput.value = buildPhraseFormula(pbMode, pbWhat);
-      refreshLabEvaluation(true);
-    });
+  document.getElementById('pb-what').addEventListener('change', (ev) => {
+    pbWhat = ev.target.value;
+    onPhraseChange();
   });
 
   // Entrada de fórmula i teclat modal
@@ -575,7 +592,7 @@ function initLabSection() {
 function refreshLabEvaluation(animateRay = false) {
   const inputStr = document.getElementById('lab-formula-input').value;
   const errEl = document.getElementById('lab-formula-error');
-  syncPhraseBuilderButtons(inputStr);
+  const fromBuilder = syncPhraseBuilder(inputStr);
   labGraph.clearScan(); // les fletxes ressaltades eren de la fórmula o la targeta d'abans
 
   try {
@@ -590,6 +607,7 @@ function refreshLabEvaluation(animateRay = false) {
 
     const wId = labGraph.selectedWorldId || labGraph.model.worlds[0]?.id;
     const trace = explainAtWorld(currentLabAST, labGraph.model, wId);
+    renderPhraseResult(fromBuilder, labGraph.model.worlds.find(w => w.id === wId), trace.result);
     document.getElementById('lab-trace-title').innerHTML = trace.title;
     document.getElementById('lab-trace-body').innerHTML = trace.html;
 
@@ -618,6 +636,7 @@ function refreshLabEvaluation(animateRay = false) {
     errEl.textContent = `⚠️ ${err.message}`;
     errEl.classList.remove('hidden');
     document.getElementById('lab-catalan-translation').innerHTML = '';
+    renderPhraseResult(false, null, false);
     document.getElementById('lab-trace-title').textContent = 'Revisa la fórmula';
     document.getElementById('lab-trace-body').textContent = '';
     document.getElementById('lab-subformula-steps').innerHTML = '';
@@ -1071,8 +1090,10 @@ function handleQuizAnswer(chosenIdx) {
 
 function finishQuiz() {
   clearInterval(quizState.timerId);
-  sfx.playLevelUp();
-  launchConfetti(90);
+  if (quizState.hits > 0) {
+    sfx.playLevelUp();
+    launchConfetti(90);
+  }
 
   document.getElementById('quiz-play').classList.add('hidden');
   document.getElementById('quiz-gameover').classList.remove('hidden');
@@ -1093,11 +1114,16 @@ function finishQuiz() {
       state.bestEasyHits = quizState.hits;
     }
     saveState();
-    const stars = quizState.hits >= 9 ? '⭐⭐⭐' : quizState.hits >= 6 ? '⭐⭐' : '⭐';
+    const { hits, deck } = quizState;
+    const [stars, title] = hits >= 9 ? ['⭐⭐⭐', '🎉 Molt bona partida!']
+      : hits >= 6 ? ['⭐⭐', '🎉 Bona partida!']
+        : hits >= 1 ? ['⭐', 'Ja en saps una mica!']
+          : ['🌱', 'Tothom comença així!'];
     document.getElementById('quiz-end-icon').textContent = stars;
-    document.getElementById('quiz-end-title').textContent = '🎉 Molt bona partida!';
+    document.getElementById('quiz-end-title').textContent = title;
     document.getElementById('quiz-final-summary').innerHTML =
-      `Has encertat <strong>${quizState.hits} de ${quizState.deck.length}</strong> preguntes!`;
+      (hits > 0 ? `Has encertat <strong>${hits} de ${deck.length}</strong> preguntes.` : 'Aquesta vegada no n\'has encertat cap.')
+      + (hits < 6 ? ' Repassa les missions i torna-ho a provar!' : '');
   }
 
   updateQuizLobbyScores();
