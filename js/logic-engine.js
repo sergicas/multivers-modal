@@ -359,69 +359,120 @@ export function formulaToCatalan(ast, que = false) {
   }
 }
 
-// Desglossa l'avaluació d'una fórmula de les peces més petites fins al total (ideal per aprendre des de zero!)
+// Desglossa l'avaluació d'una fórmula de les peces més petites fins al total, també dins de □ i ◇
 export function breakdownSubformulas(ast, model, worldId) {
   const steps = [];
   const seen = new Set();
+  const shortName = (w) => w.name.replace(/\s*\(w[₀-₉]+\)/, '');
 
-  function walk(node) {
-    if (!node) return;
-    // Per als operadors modals (□, ◇), el subarbre s'avalua als mons accessibles, no al món actual,
-    // així que mostrem els fills directes només per a connectors proposicionals al mateix món,
-    // i per a □/◇ expliquem quins mons accessibles s'han mirat!
+  function explainNodeAtWorld(node, wId, val) {
+    if (node.type === 'PROP') {
+      const meta = PROP_META[node.name];
+      return val ? `${meta.emoji} activat aquí` : `${meta.emoji} apagat aquí`;
+    }
+    if (node.type === 'TOP') return 'Veritat universal';
+    if (node.type === 'BOT') return 'Falsedat universal';
+    if (node.type === 'NOT') return `Inverteix ${formatAST(node.sub)}`;
+    if (node.type === 'AND') return 'Demana totes dues parts certes';
+    if (node.type === 'OR') return 'Demana almenys una part certa';
+    if (node.type === 'IMP') return 'Promesa: només falla si Cert → Fals';
+    if (node.type === 'IFF') return 'Cert si tenen el mateix valor';
+    if (node.type === 'DIA') {
+      const acc = getAccessibleWorlds(model, wId);
+      const goods = acc.filter(t => evaluateAST(node.sub, model, t.id)).map(shortName);
+      return acc.length === 0
+        ? 'Cap fletxa des d\'aquí'
+        : goods.length > 0
+          ? `Passa a ${goods.join(', ')}`
+          : `No passa a ${acc.map(shortName).join(', ')}`;
+    }
+    if (node.type === 'BOX') {
+      const acc = getAccessibleWorlds(model, wId);
+      const bads = acc.filter(t => !evaluateAST(node.sub, model, t.id)).map(shortName);
+      return acc.length === 0
+        ? '0 fletxes → veritat vàcua!'
+        : bads.length === 0
+          ? `Passa a totes (${acc.map(shortName).join(', ')})`
+          : `Falla a ${bads.join(', ')}`;
+    }
+    return '';
+  }
+
+  function nextAccessibleScope(scopeIds) {
+    const nextIds = new Set();
+    for (const id of scopeIds) {
+      for (const t of getAccessibleWorlds(model, id)) nextIds.add(t.id);
+    }
+    return model.worlds.filter(w => nextIds.has(w.id)).map(w => w.id);
+  }
+
+  function walk(node, scopeIds, depth) {
+    if (!node || scopeIds.length === 0) return;
+
     if (node.type === 'NOT') {
-      walk(node.sub);
+      walk(node.sub, scopeIds, depth);
     } else if (node.type === 'AND' || node.type === 'OR' || node.type === 'IMP' || node.type === 'IFF') {
-      walk(node.left);
-      walk(node.right);
+      walk(node.left, scopeIds, depth);
+      walk(node.right, scopeIds, depth);
+    } else if (node.type === 'DIA' || node.type === 'BOX') {
+      // Si a dins de □ o ◇ hi ha una fórmula composta (o un altre operador modal), la desglossem a les targetes on porten les fletxes
+      if (node.sub && node.sub.type !== 'PROP' && node.sub.type !== 'TOP' && node.sub.type !== 'BOT') {
+        const nextScope = nextAccessibleScope(scopeIds);
+        if (nextScope.length > 0) {
+          walk(node.sub, nextScope, depth + 1);
+        }
+      }
     }
 
     const label = formatAST(node);
-    if (seen.has(label)) return;
-    seen.add(label);
+    const key = `${depth}:${scopeIds.join(',')}:${label}`;
+    if (seen.has(key)) return;
+    seen.add(key);
 
-    const val = evaluateAST(node, model, worldId);
-    let why = '';
+    if (depth === 0) {
+      const val = evaluateAST(node, model, worldId);
+      steps.push({
+        formula: label,
+        value: val,
+        badge: val ? '✓ CERT' : '✗ FALS',
+        mixed: false,
+        why: explainNodeAtWorld(node, worldId, val)
+      });
+    } else {
+      const scopeWorlds = scopeIds.map(id => model.worlds.find(w => w.id === id)).filter(Boolean);
+      const trues = scopeWorlds.filter(w => evaluateAST(node, model, w.id)).map(shortName);
+      const falses = scopeWorlds.filter(w => !evaluateAST(node, model, w.id)).map(shortName);
+      const stepPrefix = depth === 1 ? 'A 1 fletxa' : `A ${depth} fletxes`;
 
-    if (node.type === 'PROP') {
-      const meta = PROP_META[node.name];
-      why = val ? `${meta.emoji} activat aquí` : `${meta.emoji} apagat aquí`;
-    } else if (node.type === 'TOP') {
-      why = 'Veritat universal';
-    } else if (node.type === 'BOT') {
-      why = 'Falsedat universal';
-    } else if (node.type === 'NOT') {
-      why = `Inverteix ${formatAST(node.sub)}`;
-    } else if (node.type === 'AND') {
-      why = 'Demana totes dues parts certes';
-    } else if (node.type === 'OR') {
-      why = 'Demana almenys una part certa';
-    } else if (node.type === 'IMP') {
-      why = 'Promesa: només falla si Cert → Fals';
-    } else if (node.type === 'IFF') {
-      why = 'Cert si tenen el mateix valor';
-    } else if (node.type === 'DIA') {
-      const acc = getAccessibleWorlds(model, worldId);
-      const goods = acc.filter(t => evaluateAST(node.sub, model, t.id)).map(w => w.name);
-      why = acc.length === 0
-        ? 'Cap camí possible'
-        : goods.length > 0
-          ? `Passa a ${goods.join(', ')}`
-          : `No passa a ${acc.map(w => w.name).join(', ')}`;
-    } else if (node.type === 'BOX') {
-      const acc = getAccessibleWorlds(model, worldId);
-      const bads = acc.filter(t => !evaluateAST(node.sub, model, t.id)).map(w => w.name);
-      why = acc.length === 0
-        ? '0 camins → veritat vàcua!'
-        : bads.length === 0
-          ? `Passa a tots (${acc.map(w => w.name).join(', ')})`
-          : `Falla a ${bads.join(', ')}`;
+      if (falses.length === 0) {
+        steps.push({
+          formula: label,
+          value: true,
+          badge: `✓ Cert a totes (${stepPrefix.toLowerCase()})`,
+          mixed: false,
+          why: trues.join(', ')
+        });
+      } else if (trues.length === 0) {
+        steps.push({
+          formula: label,
+          value: false,
+          badge: `✗ Fals a totes (${stepPrefix.toLowerCase()})`,
+          mixed: false,
+          why: falses.join(', ')
+        });
+      } else {
+        steps.push({
+          formula: label,
+          value: true,
+          badge: `⚖️ Depèn (${stepPrefix.toLowerCase()})`,
+          mixed: true,
+          why: `Cert a ${trues.join(', ')} · Fals a ${falses.join(', ')}`
+        });
+      }
     }
-
-    steps.push({ formula: label, value: val, why });
   }
 
-  walk(ast);
+  walk(ast, [worldId], 0);
   return steps;
 }
 
@@ -580,6 +631,7 @@ export function checkFrameProperties(model) {
   const systems = ['K'];
   if (serial) systems.push('D');
   if (reflexive) systems.push('T');
+  if (euclidean && !(reflexive && symmetric && transitive)) systems.push('K5');
   if (reflexive && symmetric) systems.push('B');
   if (reflexive && transitive) systems.push('S4');
   if (reflexive && symmetric && transitive) systems.push('S5');
@@ -587,7 +639,7 @@ export function checkFrameProperties(model) {
   return { reflexive, serial, symmetric, transitive, euclidean, systems };
 }
 
-// Aplica automàticament una llei física de portals al multivers i retorna quants portals s'han afegit
+// Aplica automàticament una regla de fletxes al dibuix i retorna quantes fletxes s'han afegit
 export function enforceFrameProperty(model, prop) {
   const ids = model.worlds.map(w => w.id);
   const hasEdge = (a, b) => model.edges.some(e => e.from === a && e.to === b);
@@ -623,6 +675,23 @@ export function enforceFrameProperty(model, prop) {
           for (const c of ids) {
             if (hasEdge(b, c) && !hasEdge(a, c)) {
               addEdge(a, c);
+              changed = true;
+            }
+          }
+        }
+      }
+    }
+  } else if (prop === 'euclidean') {
+    // Clausura euclidiana: si d'a vas a b i a c, aleshores de b vas a c (i de c a b!)
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const a of ids) {
+        for (const b of ids) {
+          if (!hasEdge(a, b)) continue;
+          for (const c of ids) {
+            if (hasEdge(a, c) && !hasEdge(b, c)) {
+              addEdge(b, c);
               changed = true;
             }
           }

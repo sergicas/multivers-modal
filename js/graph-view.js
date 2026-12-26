@@ -43,14 +43,17 @@ export class MultiverseGraph {
     this.scanState = null;
     this.dragging = null;
     this.currentViewBox = { x: 0, y: 0, w: this.options.width, h: this.options.height };
+    this.spread = { x: 1, y: 1 };
 
     this.initSVG();
 
     if (typeof ResizeObserver !== 'undefined') {
       this._ro = new ResizeObserver(() => {
-        if (!this.dragging && this.model.worlds.length > 0) {
-          this.render();
-        }
+        // Només compta l'amplada: l'alçada la canvia el mateix dibuix
+        const width = this.container.clientWidth;
+        if (!width || width === this._width || this.dragging) return;
+        this._width = width;
+        this.refreshLayout();
       });
       this._ro.observe(this.container);
     }
@@ -61,11 +64,18 @@ export class MultiverseGraph {
     return cw < 560 || window.innerWidth < 680;
   }
 
+  // El dibuix creix amb la mida de lletra triada amb «Aa»
+  textFactor() {
+    return { large: 1.15, xlarge: 1.3 }[document.documentElement.dataset.textScale] || 1;
+  }
+
   initSVG() {
     this.container.innerHTML = '';
     this.svg = el('svg', {
       viewBox: `0 0 ${this.options.width} ${this.options.height}`,
-      class: 'multiverse-svg'
+      class: 'multiverse-svg',
+      role: 'img',
+      'aria-label': 'Dibuix de les targetes i les fletxes. Es pot canviar amb els botons de sota.'
     });
 
     const defs = el('defs');
@@ -105,7 +115,10 @@ export class MultiverseGraph {
     this.svg.appendChild(this.worldsLayer);
 
     this.setupPointerEvents();
-    this.container.appendChild(this.svg);
+    this.scroller = document.createElement('div');
+    this.scroller.className = 'graph-scroll';
+    this.scroller.appendChild(this.svg);
+    this.container.appendChild(this.scroller);
 
     this.helperOverlay = document.createElement('div');
     this.helperOverlay.className = 'graph-helper-banner';
@@ -142,41 +155,16 @@ export class MultiverseGraph {
   }
 
   drawDecorations() {
-    // Punts suaus decoratius de quadrícula al fons clar
-    for (let x = 40; x < this.options.width; x += 60) {
-      for (let y = 40; y < this.options.height; y += 60) {
-        this.bgLayer.appendChild(el('circle', {
-          cx: x,
-          cy: y,
-          r: '1.6',
-          fill: '#94a3b8',
-          opacity: '0.28'
-        }));
-      }
-    }
+    // Punts suaus decoratius de quadrícula al fons clar, per a qualsevol mida del dibuix
+    const id = `punts-${this.uid()}`;
+    const pattern = el('pattern', { id, width: 60, height: 60, patternUnits: 'userSpaceOnUse' });
+    pattern.appendChild(el('circle', { cx: 40, cy: 40, r: '1.6', fill: '#94a3b8', opacity: '0.28' }));
+    this.bgLayer.appendChild(pattern);
+    this.bgLayer.appendChild(el('rect', { x: -3000, y: -3000, width: 9000, height: 9000, fill: `url(#${id})` }));
   }
 
   setModel(model, truthMap = null) {
     this.model = JSON.parse(JSON.stringify(model));
-
-    if (this.isCompactScreen() && this.model.worlds.length > 1) {
-      const xs = this.model.worlds.map(w => w.x);
-      const ys = this.model.worlds.map(w => w.y);
-      const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-      const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-      const spanX = Math.max(...xs) - Math.min(...xs);
-      const factorY = 1.24;
-      // Acosta les targetes tant com es pugui sense que els botons de sota es toquin
-      const box = this.getCardBox();
-      const minGap = this.model.worlds.flatMap((a, i) => this.model.worlds.slice(i + 1)
-        .filter(b => a.x !== b.x && Math.abs(a.y - b.y) * factorY < box.h)
-        .map(b => box.w / Math.abs(a.x - b.x)));
-      const factorX = Math.min(1, Math.max(spanX > 360 ? 0.66 : 0.72, ...minGap));
-      this.model.worlds.forEach(w => {
-        w.x = Math.round(cx + (w.x - cx) * factorX);
-        w.y = Math.round(cy + (w.y - cy) * factorY);
-      });
-    }
 
     this.truthMap = truthMap;
     this.portalSourceId = null;
@@ -184,7 +172,53 @@ export class MultiverseGraph {
     if (!this.selectedWorldId || !this.model.worlds.some(w => w.id === this.selectedWorldId)) {
       this.selectedWorldId = this.model.worlds[0]?.id || null;
     }
+    this.refreshLayout();
+  }
+
+  // Cal cridar-lo quan canvien els models, l'amplada o la mida de lletra
+  refreshLayout() {
+    this.spread = this.computeSpread();
     this.render();
+    this.showSelected();
+  }
+
+  // Si el dibuix és més ample que la pantalla, el desplaça fins a la targeta triada
+  showSelected() {
+    const world = this.model.worlds.find(w => w.id === this.selectedWorldId);
+    if (!world) return;
+    const { x, w } = this.currentViewBox;
+    const center = (this.at(world).x - x) / w * this.svg.clientWidth;
+    this.scroller.scrollLeft = center - this.scroller.clientWidth / 2;
+  }
+
+  // Les posicions del model no canvien mai per culpa de la pantalla: al dibuix, se separen
+  // o s'acosten perquè les targetes no es tapin i el text no s'hagi d'encongir.
+  computeSpread() {
+    const { worlds } = this.model;
+    const { halfW, needW, needH } = this.getWorldBox();
+    const compact = this.isCompactScreen();
+    const maxW = compact ? this.stageWidth() - 32 : this.options.width - 32;
+    const span = (axis) => Math.max(...worlds.map(w => w[axis])) - Math.min(...worlds.map(w => w[axis]));
+    let best = { x: 1, y: 1, cost: Infinity };
+    for (let y = 1; worlds.length > 1 && y <= 3; y += 0.05) {
+      let x = compact ? 0.3 : 1;
+      worlds.forEach((a, i) => worlds.slice(i + 1).forEach(b => {
+        if (Math.abs(a.y - b.y) * y < needH) x = Math.max(x, needW / Math.max(1, Math.abs(a.x - b.x)));
+      }));
+      x = Math.min(x, 2.5);
+      const cost = 3 * Math.max(0, span('x') * x + 2 * halfW - maxW) + span('y') * y;
+      if (cost < best.cost) best = { x, y, cost };
+    }
+    return best;
+  }
+
+  // On es dibuixa una targeta
+  at(world) {
+    return { id: world.id, x: world.x * this.spread.x, y: world.y * this.spread.y };
+  }
+
+  stageWidth() {
+    return this.container.clientWidth || Math.max(300, window.innerWidth - 60);
   }
 
   setTruthMap(truthMap) {
@@ -224,116 +258,105 @@ export class MultiverseGraph {
   getPillsMetrics() {
     const compact = this.isCompactScreen();
     const propsList = this.options.activeProps || ['p', 'q', 'r'];
-    const pillW = compact
-      ? (propsList.length === 1 ? 148 : propsList.length === 2 ? 92 : 70)
-      : (propsList.length === 1 ? 116 : propsList.length === 2 ? 72 : 56);
+    // En pantalles estretes van l'un sota l'altre: així la targeta és estreta i la lletra, gran
+    const stacked = compact && propsList.length > 1;
+    const pillW = stacked ? 132 : compact ? 148 : (propsList.length === 1 ? 116 : propsList.length === 2 ? 72 : 56);
     const pillH = compact ? 35 : 27;
     const gap = 6;
-    const totalW = propsList.length * pillW + (propsList.length - 1) * gap;
-    return { propsList, pillW, pillH, gap, totalW, compact };
+    const n = propsList.length;
+    const totalW = stacked ? pillW : n * pillW + (n - 1) * gap;
+    const totalH = stacked ? n * pillH + (n - 1) * gap : pillH;
+    return { propsList, pillW, pillH, gap, totalW, totalH, stacked, compact };
   }
 
-  // Espai que ocupa una targeta amb els botons de sota i una mica d'aire
-  getCardBox() {
+  // Espai que ocupa al dibuix una targeta amb els seus botons, des del centre de la targeta
+  getWorldBox() {
+    const k = this.textFactor();
     const card = this.getCardSize();
-    const { totalW, pillH } = this.getPillsMetrics();
-    return { w: Math.max(card.w, totalW) + 10, h: card.h + 9 + pillH + 14 };
+    const { totalW, totalH } = this.getPillsMetrics();
+    const halfW = Math.max(card.halfW, totalW / 2) * k;
+    const top = card.halfH * k;
+    const bottom = (card.halfH + 9 + totalH) * k;
+    // Entre dues targetes hi ha de cabre una fletxa
+    return { halfW, top, bottom, needW: 2 * halfW + 46, needH: top + bottom + 30 };
   }
 
   computeDynamicViewBox() {
-    if (!this.isCompactScreen() || this.model.worlds.length === 0) {
-      // Si hi ha targetes més avall del dibuix, s'allarga perquè es vegin
-      const { h } = this.getCardBox();
-      const lowest = Math.max(0, ...this.model.worlds.map(w => w.y));
-      return { x: 0, y: 0, w: this.options.width, h: Math.max(this.options.height, Math.round(lowest + h * 0.75)) };
+    const { width, height } = this.options;
+    if (this.model.worlds.length === 0) return { x: 0, y: 0, w: width, h: height };
+
+    const { halfW, top, bottom } = this.getWorldBox();
+    const places = this.model.worlds.map(w => this.at(w));
+    const hasLoop = (id) => this.model.edges.some(e => e.from === id && e.to === id);
+    let minX = Math.min(...places.map(w => w.x)) - halfW - 16;
+    let maxX = Math.max(...places.map(w => w.x)) + halfW + 16;
+    let minY = Math.min(...places.map(w => w.y - top - (hasLoop(w.id) ? 60 : 22)));
+    let maxY = Math.max(...places.map(w => w.y)) + bottom + 16;
+
+    if (this.isCompactScreen()) {
+      // Mai més ample del que cal: cada unitat del dibuix és, si hi cap, un píxel
+      const extraW = Math.max(0, this.stageWidth() - (maxX - minX)) / 2;
+      const extraH = Math.max(0, 320 - (maxY - minY)) / 2;
+      minX -= extraW;
+      maxX += extraW;
+      minY -= extraH;
+      maxY += extraH;
+    } else {
+      [minX, maxX] = this.fitRange(minX, maxX, width);
+      [minY, maxY] = this.fitRange(minY, maxY, height);
     }
+    return { x: Math.round(minX), y: Math.round(minY), w: Math.round(maxX - minX), h: Math.round(maxY - minY) };
+  }
 
-    const card = this.getCardSize();
-    const { totalW, pillH } = this.getPillsMetrics();
-    const halfX = Math.max(card.halfW + 22, totalW / 2 + 16);
-
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-
-    for (const w of this.model.worlds) {
-      const hasSelfLoop = this.model.edges.some(e => e.from === w.id && e.to === w.id);
-
-      let topPad = card.halfH + 22;
-      if (hasSelfLoop) topPad = card.halfH + 62;
-
-      const bottomPad = card.halfH + 12 + pillH + 16;
-
-      minX = Math.min(minX, w.x - halfX);
-      maxX = Math.max(maxX, w.x + halfX);
-      minY = Math.min(minY, w.y - topPad);
-      maxY = Math.max(maxY, w.y + bottomPad);
-    }
-
-    let boxW = maxX - minX;
-    let boxH = maxY - minY;
-
-    const minW = 390;
-    const minH = 320;
-
-    if (boxW < minW) {
-      minX -= (minW - boxW) / 2;
-      boxW = minW;
-    }
-    if (boxH < minH) {
-      minY -= (minH - boxH) / 2;
-      boxH = minH;
-    }
-
-    return {
-      x: Math.round(minX),
-      y: Math.round(minY),
-      w: Math.round(boxW),
-      h: Math.round(boxH)
-    };
+  // De 0 a size si hi cap tot; si no, el tros més petit que ho agafi, amb size de mínim
+  fitRange(min, max, size) {
+    if (min >= 0 && max <= size) return [0, size];
+    const extra = Math.max(0, size - (max - min)) / 2;
+    return [min - extra, max + extra];
   }
 
   // Lloc per a una targeta nova sense tapar les altres (targeta + botons de sota).
   // Si el dibuix és ple, la posa més avall.
   findFreeSpot() {
-    const card = this.getCardSize();
-    const { pillH } = this.getPillsMetrics();
-    const { w: boxW, h: boxH } = this.getCardBox();
-    const { width, height } = this.options;
-    const lastInside = height - card.halfH - pillH - 14;
-    const overlap = (x, y) => this.model.worlds.reduce((sum, w) =>
+    const { halfW, top, bottom, needW: boxW, needH: boxH } = this.getWorldBox();
+    const view = this.computeDynamicViewBox();
+    const places = this.model.worlds.map(w => this.at(w));
+    const lastInside = view.y + view.h - bottom - 8;
+    const overlap = (x, y) => places.reduce((sum, w) =>
       sum + Math.max(0, boxW - Math.abs(w.x - x)) * Math.max(0, boxH - Math.abs(w.y - y)), 0);
-    const nearest = (x, y) => Math.min(...this.model.worlds.map(w => Math.hypot(w.x - x, w.y - y)));
+    const nearest = (x, y) => Math.min(...places.map(w => Math.hypot(w.x - x, w.y - y)));
 
     let best = null;
-    for (let x = Math.ceil(boxW / 2); x <= width - boxW / 2; x += 10) {
-      for (let y = card.halfH + 20; y <= lastInside + 2 * boxH; y += 10) {
+    for (let x = view.x + halfW + 16; x <= view.x + view.w - halfW - 16; x += 10) {
+      for (let y = view.y + top + 20; y <= lastInside + 2 * boxH; y += 10) {
         // Primer, que no en tapi cap; després, que quedi dins del dibuix i a prop de les altres
         const cost = [overlap(x, y), Math.max(0, y - lastInside), nearest(x, y)];
         const diff = best ? cost.map((c, i) => c - best.cost[i]).find(d => d !== 0) : -1;
         if (diff < 0) best = { x, y, cost };
       }
     }
-    return { x: best.x, y: best.y };
+    return { x: best.x / this.spread.x, y: best.y / this.spread.y };
   }
 
-  // Punt on un segment des del centre d'una targeta rectangular surt pel seu contorn
+  // Punt on un segment des del centre d'una targeta surt del seu contorn, botons inclosos
   rectBorderPoint(cx, cy, ux, uy, pad = 6) {
+    const k = this.textFactor();
     const { halfW, halfH } = this.getCardSize();
-    const hw = halfW + pad;
-    const hh = halfH + pad;
-    const tx = Math.abs(ux) > 0.001 ? hw / Math.abs(ux) : Infinity;
-    const ty = Math.abs(uy) > 0.001 ? hh / Math.abs(uy) : Infinity;
-    const t = Math.min(tx, ty);
+    const { totalW, totalH } = this.getPillsMetrics();
+    const exit = (hw, y0, y1) => {
+      const tx = Math.abs(ux) > 0.001 ? (hw * k + pad) / Math.abs(ux) : Infinity;
+      const ys = Math.abs(uy) > 0.001 ? [(y0 * k - pad) / uy, (y1 * k + pad) / uy].sort((a, b) => a - b) : [y0 <= 0 && y1 >= 0 ? 0 : Infinity, Infinity];
+      return Math.max(0, ys[0]) <= Math.min(tx, ys[1]) ? Math.min(tx, ys[1]) : 0;
+    };
+    const t = Math.max(exit(halfW, -halfH, halfH), exit(totalW / 2, halfH + 9, halfH + 9 + totalH));
     return { x: cx + ux * t, y: cy + uy * t };
   }
 
   getEdgeGeometry(fromW, toW, hasReverse) {
-    const { halfH } = this.getCardSize();
+    const { top } = this.getWorldBox();
     if (fromW.id === toW.id) {
       const x = fromW.x;
-      const y = fromW.y - halfH - 2;
+      const y = fromW.y - top - 2;
       const path = `M ${x - 20} ${y} C ${x - 48} ${y - 54}, ${x + 48} ${y - 54}, ${x + 20} ${y}`;
       return { path, isSelf: true, midX: x, midY: y - 42 };
     }
@@ -349,7 +372,7 @@ export class MultiverseGraph {
     const ny = ux * curveOffset;
 
     const startPt = this.rectBorderPoint(fromW.x, fromW.y, ux, uy, 4);
-    const endPt = this.rectBorderPoint(toW.x, toW.y, -ux, -uy, 10);
+    const endPt = this.rectBorderPoint(toW.x, toW.y, -ux, -uy, 14);
 
     const sx = startPt.x + nx * 0.3;
     const sy = startPt.y + ny * 0.3;
@@ -374,7 +397,7 @@ export class MultiverseGraph {
       if (!fromW || !toW) return;
 
       const hasReverse = edge.from !== edge.to && this.model.edges.some(e => e.from === edge.to && e.to === edge.from);
-      const geom = this.getEdgeGeometry(fromW, toW, hasReverse);
+      const geom = this.getEdgeGeometry(this.at(fromW), this.at(toW), hasReverse);
       const isWitness = scanState.witnessWorlds.includes(edge.to);
       const isCounter = scanState.counterWorlds.includes(edge.to);
       const color = isWitness ? '#10b981' : isCounter ? '#e11d48' : '#4f46e5';
@@ -403,6 +426,9 @@ export class MultiverseGraph {
   }
 
   render() {
+    const focusedWorldId = this.worldsLayer.contains(document.activeElement)
+      ? document.activeElement.closest('.world-node')?.getAttribute('data-id')
+      : null;
     this.edgesLayer.innerHTML = '';
     this.worldsLayer.innerHTML = '';
 
@@ -414,6 +440,11 @@ export class MultiverseGraph {
       this.currentViewBox = this.computeDynamicViewBox();
       const vb = this.currentViewBox;
       this.svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+      // Amb la lletra gran, el dibuix es desplaça de costat abans que encongir-se
+      const wide = compact && this.textFactor() > 1 && vb.w > this.stageWidth();
+      this.svg.style.width = wide ? `${vb.w}px` : '';
+      if (wide) this.scroller.setAttribute('tabindex', '0');
+      else this.scroller.removeAttribute('tabindex');
     }
 
     // 1. Dibuixem totes les fletxes de camins possibles
@@ -423,7 +454,7 @@ export class MultiverseGraph {
       if (!fromW || !toW) return;
 
       const hasReverse = edge.from !== edge.to && this.model.edges.some(e => e.from === edge.to && e.to === edge.from);
-      const geom = this.getEdgeGeometry(fromW, toW, hasReverse);
+      const geom = this.getEdgeGeometry(this.at(fromW), this.at(toW), hasReverse);
 
       let edgeStatus = 'normal';
       if (this.scanState) {
@@ -487,12 +518,18 @@ export class MultiverseGraph {
       const isPortalSource = this.portalSourceId === world.id;
 
       const truth = this.truthMap ? this.truthMap[world.id] : null;
-      const { propsList, pillW, pillH, gap, totalW } = pillsInfo;
+      const { propsList, pillW, pillH, gap, totalW, stacked } = pillsInfo;
 
+      const place = this.at(world);
+      const propsSummary = propsList.map(p => `${PROP_META[p].label}: ${world.props?.[p] ? 'sí' : 'no'}`).join(', ');
+      const truthSummary = truth === true ? ', fórmula certa' : truth === false ? ', fórmula falsa' : '';
       const g = el('g', {
-        transform: `translate(${world.x}, ${world.y})`,
+        transform: `translate(${place.x}, ${place.y}) scale(${this.textFactor()})`,
         class: `world-node ${isSelected ? 'is-selected' : ''} ${isPortalSource ? 'is-portal-source' : ''}`,
-        'data-id': world.id
+        'data-id': world.id,
+        tabindex: '0',
+        role: 'button',
+        'aria-label': `${world.name} (${propsSummary}${truthSummary}). Enter per seleccionar; fletxes del teclat per moure.`
       });
 
       // Marc de selecció o d'origen de camí
@@ -537,7 +574,7 @@ export class MultiverseGraph {
       }));
 
       const titleText = el('text', {
-        x: 0,
+        x: compact ? -8 : -7, // deixa lloc al ✓ o al ✗ de la cantonada
         y: -card.halfH + (compact ? 19 : 16.5),
         'text-anchor': 'middle',
         fill: '#ffffff',
@@ -585,8 +622,8 @@ export class MultiverseGraph {
       propsList.forEach((propName, pIdx) => {
         const isTrue = Boolean(world.props?.[propName]);
         const meta = PROP_META[propName];
-        const px = startX + pIdx * (pillW + gap);
-        const py = card.halfH + 9;
+        const px = stacked ? startX : startX + pIdx * (pillW + gap);
+        const py = card.halfH + 9 + (stacked ? pIdx * (pillH + gap) : 0);
 
         const pillG = el('g', {
           transform: `translate(${px}, ${py})`,
@@ -604,6 +641,7 @@ export class MultiverseGraph {
 
         const shortWord = propsList.length === 1
           ? `${meta.emoji} ${meta.label}: ${isTrue ? 'SÍ' : 'NO'}`
+          : stacked ? `${meta.emoji} ${propName}: ${isTrue ? 'SÍ' : 'NO'}`
           : `${meta.emoji}${this.options.showLetters ? `${propName}:` : ' '}${isTrue ? 'SÍ' : 'NO'}`;
 
         const pText = el('text', {
@@ -621,10 +659,7 @@ export class MultiverseGraph {
         pillG.addEventListener('click', (ev) => {
           ev.stopPropagation();
           if (!this.options.allowToggleProps) return;
-          world.props[propName] = !world.props[propName];
-          sfx.playToggle(world.props[propName]);
-          this.clearScan();
-          this.options.onChange(this.model);
+          this.toggleProp(world, propName);
         });
 
         g.appendChild(pillG);
@@ -635,8 +670,16 @@ export class MultiverseGraph {
         this.handleWorldPointerDown(ev, world);
       });
 
+      g.addEventListener('keydown', (ev) => {
+        this.handleWorldKeyDown(ev, world);
+      });
+
       this.worldsLayer.appendChild(g);
     });
+
+    if (focusedWorldId) {
+      this.worldsLayer.querySelector(`[data-id="${focusedWorldId}"]`)?.focus({ preventScroll: true });
+    }
   }
 
   getSVGCoords(ev) {
@@ -650,20 +693,59 @@ export class MultiverseGraph {
     };
   }
 
-  handleWorldPointerDown(ev, world) {
-    if (this.tool === 'delete') {
-      if (this.model.worlds.length <= 1) {
-        sfx.playError();
+  handleWorldKeyDown(ev, world) {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      if (this.tool === 'delete') {
+        this.removeWorld(world.id);
         return;
       }
-      this.model.worlds = this.model.worlds.filter(w => w.id !== world.id);
-      this.model.edges = this.model.edges.filter(e => e.from !== world.id && e.to !== world.id);
-      if (this.selectedWorldId === world.id) {
-        this.selectedWorldId = this.model.worlds[0]?.id || null;
+      if (this.tool === 'portal' && this.options.allowEditPortals) {
+        if (!this.portalSourceId) {
+          this.portalSourceId = world.id;
+          this.selectedWorldId = world.id;
+          sfx.playClick();
+          this.options.onSelectWorld(world.id);
+          this.render();
+        } else {
+          const src = this.portalSourceId;
+          this.portalSourceId = null;
+          this.togglePortal(src, world.id);
+        }
+        return;
       }
-      sfx.playPortal(false);
+      this.selectedWorldId = world.id;
+      sfx.playClick();
+      this.options.onSelectWorld(world.id);
+      this.render();
+      return;
+    }
+
+    const dirs = {
+      ArrowLeft: [-22, 0],
+      ArrowRight: [22, 0],
+      ArrowUp: [0, -22],
+      ArrowDown: [0, 22]
+    };
+    if (dirs[ev.key] && this.options.allowDrag) {
+      ev.preventDefault();
+      const [dx, dy] = dirs[ev.key];
+      const vb = this.currentViewBox || { x: 0, y: 0, w: this.options.width, h: this.options.height };
+      const { halfW, top, bottom } = this.getWorldBox();
+      const nextX = Math.max(vb.x + halfW + 8, Math.min(vb.x + vb.w - halfW - 8, this.at(world).x + dx));
+      const nextY = Math.max(vb.y + top + 8, Math.min(vb.y + vb.h - bottom - 8, this.at(world).y + dy));
+      world.x = nextX / this.spread.x;
+      world.y = nextY / this.spread.y;
+      this.selectedWorldId = world.id;
       this.clearScan();
+      this.render();
       this.options.onChange(this.model);
+    }
+  }
+
+  handleWorldPointerDown(ev, world) {
+    if (this.tool === 'delete') {
+      this.removeWorld(world.id);
       return;
     }
 
@@ -672,7 +754,7 @@ export class MultiverseGraph {
         this.portalSourceId = world.id;
         this.selectedWorldId = world.id;
         sfx.playClick();
-        this.render();
+        this.options.onSelectWorld(world.id);
       } else {
         const src = this.portalSourceId;
         this.portalSourceId = null;
@@ -689,12 +771,34 @@ export class MultiverseGraph {
       const pt = this.getSVGCoords(ev);
       this.dragging = {
         world,
-        offsetX: world.x - pt.x,
-        offsetY: world.y - pt.y,
+        offsetX: this.at(world).x - pt.x,
+        offsetY: this.at(world).y - pt.y,
         moved: false
       };
     }
     this.render();
+  }
+
+  toggleProp(world, prop) {
+    world.props[prop] = !world.props[prop];
+    sfx.playToggle(world.props[prop]);
+    this.clearScan();
+    this.options.onChange(this.model);
+  }
+
+  // Sempre ha de quedar una targeta
+  removeWorld(id) {
+    if (this.model.worlds.length <= 1) {
+      sfx.playError();
+      return;
+    }
+    this.model.worlds = this.model.worlds.filter(w => w.id !== id);
+    this.model.edges = this.model.edges.filter(e => e.from !== id && e.to !== id);
+    if (this.selectedWorldId === id) this.selectedWorldId = this.model.worlds[0].id;
+    if (this.portalSourceId === id) this.portalSourceId = null;
+    sfx.playPortal(false);
+    this.clearScan();
+    this.options.onChange(this.model);
   }
 
   togglePortal(fromId, toId) {
@@ -720,13 +824,19 @@ export class MultiverseGraph {
       if (!this.dragging) return;
       const pt = this.getSVGCoords(ev);
       const vb = this.currentViewBox || { x: 0, y: 0, w: this.options.width, h: this.options.height };
-      const padX = 64;
-      const padY = 52;
-      this.dragging.world.x = Math.max(vb.x + padX, Math.min(vb.x + vb.w - padX, pt.x + this.dragging.offsetX));
-      this.dragging.world.y = Math.max(vb.y + padY, Math.min(vb.y + vb.h - 70, pt.y + this.dragging.offsetY));
+      const { halfW, top, bottom } = this.getWorldBox();
+      const x = Math.max(vb.x + halfW + 8, Math.min(vb.x + vb.w - halfW - 8, pt.x + this.dragging.offsetX));
+      const y = Math.max(vb.y + top + 8, Math.min(vb.y + vb.h - bottom - 8, pt.y + this.dragging.offsetY));
+      this.dragging.world.x = x / this.spread.x;
+      this.dragging.world.y = y / this.spread.y;
       this.dragging.moved = true;
       this.render();
     });
+
+    // Al mòbil, el fons del dibuix deixa desplaçar la pàgina; una targeta que s'arrossega, no
+    this.svg.addEventListener('touchmove', (ev) => {
+      if (this.dragging && ev.cancelable) ev.preventDefault();
+    }, { passive: false });
 
     const endDrag = () => {
       if (this.dragging) {
@@ -741,11 +851,7 @@ export class MultiverseGraph {
           this.options.allowToggleProps &&
           (this.options.activeProps || []).length === 1
         ) {
-          const onlyProp = this.options.activeProps[0];
-          draggedWorld.props[onlyProp] = !draggedWorld.props[onlyProp];
-          sfx.playToggle(draggedWorld.props[onlyProp]);
-          this.clearScan();
-          this.options.onChange(this.model);
+          this.toggleProp(draggedWorld, this.options.activeProps[0]);
         }
       }
     };

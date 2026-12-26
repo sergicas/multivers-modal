@@ -550,69 +550,120 @@ function formulaToCatalan(ast, que = false) {
   }
 }
 
-// Desglossa l'avaluació d'una fórmula de les peces més petites fins al total (ideal per aprendre des de zero!)
+// Desglossa l'avaluació d'una fórmula de les peces més petites fins al total, també dins de □ i ◇
 function breakdownSubformulas(ast, model, worldId) {
   const steps = [];
   const seen = new Set();
+  const shortName = (w) => w.name.replace(/\s*\(w[₀-₉]+\)/, '');
 
-  function walk(node) {
-    if (!node) return;
-    // Per als operadors modals (□, ◇), el subarbre s'avalua als mons accessibles, no al món actual,
-    // així que mostrem els fills directes només per a connectors proposicionals al mateix món,
-    // i per a □/◇ expliquem quins mons accessibles s'han mirat!
+  function explainNodeAtWorld(node, wId, val) {
+    if (node.type === 'PROP') {
+      const meta = PROP_META[node.name];
+      return val ? `${meta.emoji} activat aquí` : `${meta.emoji} apagat aquí`;
+    }
+    if (node.type === 'TOP') return 'Veritat universal';
+    if (node.type === 'BOT') return 'Falsedat universal';
+    if (node.type === 'NOT') return `Inverteix ${formatAST(node.sub)}`;
+    if (node.type === 'AND') return 'Demana totes dues parts certes';
+    if (node.type === 'OR') return 'Demana almenys una part certa';
+    if (node.type === 'IMP') return 'Promesa: només falla si Cert → Fals';
+    if (node.type === 'IFF') return 'Cert si tenen el mateix valor';
+    if (node.type === 'DIA') {
+      const acc = getAccessibleWorlds(model, wId);
+      const goods = acc.filter(t => evaluateAST(node.sub, model, t.id)).map(shortName);
+      return acc.length === 0
+        ? 'Cap fletxa des d\'aquí'
+        : goods.length > 0
+          ? `Passa a ${goods.join(', ')}`
+          : `No passa a ${acc.map(shortName).join(', ')}`;
+    }
+    if (node.type === 'BOX') {
+      const acc = getAccessibleWorlds(model, wId);
+      const bads = acc.filter(t => !evaluateAST(node.sub, model, t.id)).map(shortName);
+      return acc.length === 0
+        ? '0 fletxes → veritat vàcua!'
+        : bads.length === 0
+          ? `Passa a totes (${acc.map(shortName).join(', ')})`
+          : `Falla a ${bads.join(', ')}`;
+    }
+    return '';
+  }
+
+  function nextAccessibleScope(scopeIds) {
+    const nextIds = new Set();
+    for (const id of scopeIds) {
+      for (const t of getAccessibleWorlds(model, id)) nextIds.add(t.id);
+    }
+    return model.worlds.filter(w => nextIds.has(w.id)).map(w => w.id);
+  }
+
+  function walk(node, scopeIds, depth) {
+    if (!node || scopeIds.length === 0) return;
+
     if (node.type === 'NOT') {
-      walk(node.sub);
+      walk(node.sub, scopeIds, depth);
     } else if (node.type === 'AND' || node.type === 'OR' || node.type === 'IMP' || node.type === 'IFF') {
-      walk(node.left);
-      walk(node.right);
+      walk(node.left, scopeIds, depth);
+      walk(node.right, scopeIds, depth);
+    } else if (node.type === 'DIA' || node.type === 'BOX') {
+      // Si a dins de □ o ◇ hi ha una fórmula composta (o un altre operador modal), la desglossem a les targetes on porten les fletxes
+      if (node.sub && node.sub.type !== 'PROP' && node.sub.type !== 'TOP' && node.sub.type !== 'BOT') {
+        const nextScope = nextAccessibleScope(scopeIds);
+        if (nextScope.length > 0) {
+          walk(node.sub, nextScope, depth + 1);
+        }
+      }
     }
 
     const label = formatAST(node);
-    if (seen.has(label)) return;
-    seen.add(label);
+    const key = `${depth}:${scopeIds.join(',')}:${label}`;
+    if (seen.has(key)) return;
+    seen.add(key);
 
-    const val = evaluateAST(node, model, worldId);
-    let why = '';
+    if (depth === 0) {
+      const val = evaluateAST(node, model, worldId);
+      steps.push({
+        formula: label,
+        value: val,
+        badge: val ? '✓ CERT' : '✗ FALS',
+        mixed: false,
+        why: explainNodeAtWorld(node, worldId, val)
+      });
+    } else {
+      const scopeWorlds = scopeIds.map(id => model.worlds.find(w => w.id === id)).filter(Boolean);
+      const trues = scopeWorlds.filter(w => evaluateAST(node, model, w.id)).map(shortName);
+      const falses = scopeWorlds.filter(w => !evaluateAST(node, model, w.id)).map(shortName);
+      const stepPrefix = depth === 1 ? 'A 1 fletxa' : `A ${depth} fletxes`;
 
-    if (node.type === 'PROP') {
-      const meta = PROP_META[node.name];
-      why = val ? `${meta.emoji} activat aquí` : `${meta.emoji} apagat aquí`;
-    } else if (node.type === 'TOP') {
-      why = 'Veritat universal';
-    } else if (node.type === 'BOT') {
-      why = 'Falsedat universal';
-    } else if (node.type === 'NOT') {
-      why = `Inverteix ${formatAST(node.sub)}`;
-    } else if (node.type === 'AND') {
-      why = 'Demana totes dues parts certes';
-    } else if (node.type === 'OR') {
-      why = 'Demana almenys una part certa';
-    } else if (node.type === 'IMP') {
-      why = 'Promesa: només falla si Cert → Fals';
-    } else if (node.type === 'IFF') {
-      why = 'Cert si tenen el mateix valor';
-    } else if (node.type === 'DIA') {
-      const acc = getAccessibleWorlds(model, worldId);
-      const goods = acc.filter(t => evaluateAST(node.sub, model, t.id)).map(w => w.name);
-      why = acc.length === 0
-        ? 'Cap camí possible'
-        : goods.length > 0
-          ? `Passa a ${goods.join(', ')}`
-          : `No passa a ${acc.map(w => w.name).join(', ')}`;
-    } else if (node.type === 'BOX') {
-      const acc = getAccessibleWorlds(model, worldId);
-      const bads = acc.filter(t => !evaluateAST(node.sub, model, t.id)).map(w => w.name);
-      why = acc.length === 0
-        ? '0 camins → veritat vàcua!'
-        : bads.length === 0
-          ? `Passa a tots (${acc.map(w => w.name).join(', ')})`
-          : `Falla a ${bads.join(', ')}`;
+      if (falses.length === 0) {
+        steps.push({
+          formula: label,
+          value: true,
+          badge: `✓ Cert a totes (${stepPrefix.toLowerCase()})`,
+          mixed: false,
+          why: trues.join(', ')
+        });
+      } else if (trues.length === 0) {
+        steps.push({
+          formula: label,
+          value: false,
+          badge: `✗ Fals a totes (${stepPrefix.toLowerCase()})`,
+          mixed: false,
+          why: falses.join(', ')
+        });
+      } else {
+        steps.push({
+          formula: label,
+          value: true,
+          badge: `⚖️ Depèn (${stepPrefix.toLowerCase()})`,
+          mixed: true,
+          why: `Cert a ${trues.join(', ')} · Fals a ${falses.join(', ')}`
+        });
+      }
     }
-
-    steps.push({ formula: label, value: val, why });
   }
 
-  walk(ast);
+  walk(ast, [worldId], 0);
   return steps;
 }
 
@@ -771,6 +822,7 @@ function checkFrameProperties(model) {
   const systems = ['K'];
   if (serial) systems.push('D');
   if (reflexive) systems.push('T');
+  if (euclidean && !(reflexive && symmetric && transitive)) systems.push('K5');
   if (reflexive && symmetric) systems.push('B');
   if (reflexive && transitive) systems.push('S4');
   if (reflexive && symmetric && transitive) systems.push('S5');
@@ -778,7 +830,7 @@ function checkFrameProperties(model) {
   return { reflexive, serial, symmetric, transitive, euclidean, systems };
 }
 
-// Aplica automàticament una llei física de portals al multivers i retorna quants portals s'han afegit
+// Aplica automàticament una regla de fletxes al dibuix i retorna quantes fletxes s'han afegit
 function enforceFrameProperty(model, prop) {
   const ids = model.worlds.map(w => w.id);
   const hasEdge = (a, b) => model.edges.some(e => e.from === a && e.to === b);
@@ -814,6 +866,23 @@ function enforceFrameProperty(model, prop) {
           for (const c of ids) {
             if (hasEdge(b, c) && !hasEdge(a, c)) {
               addEdge(a, c);
+              changed = true;
+            }
+          }
+        }
+      }
+    }
+  } else if (prop === 'euclidean') {
+    // Clausura euclidiana: si d'a vas a b i a c, aleshores de b vas a c (i de c a b!)
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const a of ids) {
+        for (const b of ids) {
+          if (!hasEdge(a, b)) continue;
+          for (const c of ids) {
+            if (hasEdge(a, c) && !hasEdge(b, c)) {
+              addEdge(b, c);
               changed = true;
             }
           }
@@ -873,14 +942,17 @@ class MultiverseGraph {
     this.scanState = null;
     this.dragging = null;
     this.currentViewBox = { x: 0, y: 0, w: this.options.width, h: this.options.height };
+    this.spread = { x: 1, y: 1 };
 
     this.initSVG();
 
     if (typeof ResizeObserver !== 'undefined') {
       this._ro = new ResizeObserver(() => {
-        if (!this.dragging && this.model.worlds.length > 0) {
-          this.render();
-        }
+        // Només compta l'amplada: l'alçada la canvia el mateix dibuix
+        const width = this.container.clientWidth;
+        if (!width || width === this._width || this.dragging) return;
+        this._width = width;
+        this.refreshLayout();
       });
       this._ro.observe(this.container);
     }
@@ -891,11 +963,18 @@ class MultiverseGraph {
     return cw < 560 || window.innerWidth < 680;
   }
 
+  // El dibuix creix amb la mida de lletra triada amb «Aa»
+  textFactor() {
+    return { large: 1.15, xlarge: 1.3 }[document.documentElement.dataset.textScale] || 1;
+  }
+
   initSVG() {
     this.container.innerHTML = '';
     this.svg = el('svg', {
       viewBox: `0 0 ${this.options.width} ${this.options.height}`,
-      class: 'multiverse-svg'
+      class: 'multiverse-svg',
+      role: 'img',
+      'aria-label': 'Dibuix de les targetes i les fletxes. Es pot canviar amb els botons de sota.'
     });
 
     const defs = el('defs');
@@ -935,7 +1014,10 @@ class MultiverseGraph {
     this.svg.appendChild(this.worldsLayer);
 
     this.setupPointerEvents();
-    this.container.appendChild(this.svg);
+    this.scroller = document.createElement('div');
+    this.scroller.className = 'graph-scroll';
+    this.scroller.appendChild(this.svg);
+    this.container.appendChild(this.scroller);
 
     this.helperOverlay = document.createElement('div');
     this.helperOverlay.className = 'graph-helper-banner';
@@ -972,41 +1054,16 @@ class MultiverseGraph {
   }
 
   drawDecorations() {
-    // Punts suaus decoratius de quadrícula al fons clar
-    for (let x = 40; x < this.options.width; x += 60) {
-      for (let y = 40; y < this.options.height; y += 60) {
-        this.bgLayer.appendChild(el('circle', {
-          cx: x,
-          cy: y,
-          r: '1.6',
-          fill: '#94a3b8',
-          opacity: '0.28'
-        }));
-      }
-    }
+    // Punts suaus decoratius de quadrícula al fons clar, per a qualsevol mida del dibuix
+    const id = `punts-${this.uid()}`;
+    const pattern = el('pattern', { id, width: 60, height: 60, patternUnits: 'userSpaceOnUse' });
+    pattern.appendChild(el('circle', { cx: 40, cy: 40, r: '1.6', fill: '#94a3b8', opacity: '0.28' }));
+    this.bgLayer.appendChild(pattern);
+    this.bgLayer.appendChild(el('rect', { x: -3000, y: -3000, width: 9000, height: 9000, fill: `url(#${id})` }));
   }
 
   setModel(model, truthMap = null) {
     this.model = JSON.parse(JSON.stringify(model));
-
-    if (this.isCompactScreen() && this.model.worlds.length > 1) {
-      const xs = this.model.worlds.map(w => w.x);
-      const ys = this.model.worlds.map(w => w.y);
-      const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
-      const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-      const spanX = Math.max(...xs) - Math.min(...xs);
-      const factorY = 1.24;
-      // Acosta les targetes tant com es pugui sense que els botons de sota es toquin
-      const box = this.getCardBox();
-      const minGap = this.model.worlds.flatMap((a, i) => this.model.worlds.slice(i + 1)
-        .filter(b => a.x !== b.x && Math.abs(a.y - b.y) * factorY < box.h)
-        .map(b => box.w / Math.abs(a.x - b.x)));
-      const factorX = Math.min(1, Math.max(spanX > 360 ? 0.66 : 0.72, ...minGap));
-      this.model.worlds.forEach(w => {
-        w.x = Math.round(cx + (w.x - cx) * factorX);
-        w.y = Math.round(cy + (w.y - cy) * factorY);
-      });
-    }
 
     this.truthMap = truthMap;
     this.portalSourceId = null;
@@ -1014,7 +1071,53 @@ class MultiverseGraph {
     if (!this.selectedWorldId || !this.model.worlds.some(w => w.id === this.selectedWorldId)) {
       this.selectedWorldId = this.model.worlds[0]?.id || null;
     }
+    this.refreshLayout();
+  }
+
+  // Cal cridar-lo quan canvien els models, l'amplada o la mida de lletra
+  refreshLayout() {
+    this.spread = this.computeSpread();
     this.render();
+    this.showSelected();
+  }
+
+  // Si el dibuix és més ample que la pantalla, el desplaça fins a la targeta triada
+  showSelected() {
+    const world = this.model.worlds.find(w => w.id === this.selectedWorldId);
+    if (!world) return;
+    const { x, w } = this.currentViewBox;
+    const center = (this.at(world).x - x) / w * this.svg.clientWidth;
+    this.scroller.scrollLeft = center - this.scroller.clientWidth / 2;
+  }
+
+  // Les posicions del model no canvien mai per culpa de la pantalla: al dibuix, se separen
+  // o s'acosten perquè les targetes no es tapin i el text no s'hagi d'encongir.
+  computeSpread() {
+    const { worlds } = this.model;
+    const { halfW, needW, needH } = this.getWorldBox();
+    const compact = this.isCompactScreen();
+    const maxW = compact ? this.stageWidth() - 32 : this.options.width - 32;
+    const span = (axis) => Math.max(...worlds.map(w => w[axis])) - Math.min(...worlds.map(w => w[axis]));
+    let best = { x: 1, y: 1, cost: Infinity };
+    for (let y = 1; worlds.length > 1 && y <= 3; y += 0.05) {
+      let x = compact ? 0.3 : 1;
+      worlds.forEach((a, i) => worlds.slice(i + 1).forEach(b => {
+        if (Math.abs(a.y - b.y) * y < needH) x = Math.max(x, needW / Math.max(1, Math.abs(a.x - b.x)));
+      }));
+      x = Math.min(x, 2.5);
+      const cost = 3 * Math.max(0, span('x') * x + 2 * halfW - maxW) + span('y') * y;
+      if (cost < best.cost) best = { x, y, cost };
+    }
+    return best;
+  }
+
+  // On es dibuixa una targeta
+  at(world) {
+    return { id: world.id, x: world.x * this.spread.x, y: world.y * this.spread.y };
+  }
+
+  stageWidth() {
+    return this.container.clientWidth || Math.max(300, window.innerWidth - 60);
   }
 
   setTruthMap(truthMap) {
@@ -1054,116 +1157,105 @@ class MultiverseGraph {
   getPillsMetrics() {
     const compact = this.isCompactScreen();
     const propsList = this.options.activeProps || ['p', 'q', 'r'];
-    const pillW = compact
-      ? (propsList.length === 1 ? 148 : propsList.length === 2 ? 92 : 70)
-      : (propsList.length === 1 ? 116 : propsList.length === 2 ? 72 : 56);
+    // En pantalles estretes van l'un sota l'altre: així la targeta és estreta i la lletra, gran
+    const stacked = compact && propsList.length > 1;
+    const pillW = stacked ? 132 : compact ? 148 : (propsList.length === 1 ? 116 : propsList.length === 2 ? 72 : 56);
     const pillH = compact ? 35 : 27;
     const gap = 6;
-    const totalW = propsList.length * pillW + (propsList.length - 1) * gap;
-    return { propsList, pillW, pillH, gap, totalW, compact };
+    const n = propsList.length;
+    const totalW = stacked ? pillW : n * pillW + (n - 1) * gap;
+    const totalH = stacked ? n * pillH + (n - 1) * gap : pillH;
+    return { propsList, pillW, pillH, gap, totalW, totalH, stacked, compact };
   }
 
-  // Espai que ocupa una targeta amb els botons de sota i una mica d'aire
-  getCardBox() {
+  // Espai que ocupa al dibuix una targeta amb els seus botons, des del centre de la targeta
+  getWorldBox() {
+    const k = this.textFactor();
     const card = this.getCardSize();
-    const { totalW, pillH } = this.getPillsMetrics();
-    return { w: Math.max(card.w, totalW) + 10, h: card.h + 9 + pillH + 14 };
+    const { totalW, totalH } = this.getPillsMetrics();
+    const halfW = Math.max(card.halfW, totalW / 2) * k;
+    const top = card.halfH * k;
+    const bottom = (card.halfH + 9 + totalH) * k;
+    // Entre dues targetes hi ha de cabre una fletxa
+    return { halfW, top, bottom, needW: 2 * halfW + 46, needH: top + bottom + 30 };
   }
 
   computeDynamicViewBox() {
-    if (!this.isCompactScreen() || this.model.worlds.length === 0) {
-      // Si hi ha targetes més avall del dibuix, s'allarga perquè es vegin
-      const { h } = this.getCardBox();
-      const lowest = Math.max(0, ...this.model.worlds.map(w => w.y));
-      return { x: 0, y: 0, w: this.options.width, h: Math.max(this.options.height, Math.round(lowest + h * 0.75)) };
+    const { width, height } = this.options;
+    if (this.model.worlds.length === 0) return { x: 0, y: 0, w: width, h: height };
+
+    const { halfW, top, bottom } = this.getWorldBox();
+    const places = this.model.worlds.map(w => this.at(w));
+    const hasLoop = (id) => this.model.edges.some(e => e.from === id && e.to === id);
+    let minX = Math.min(...places.map(w => w.x)) - halfW - 16;
+    let maxX = Math.max(...places.map(w => w.x)) + halfW + 16;
+    let minY = Math.min(...places.map(w => w.y - top - (hasLoop(w.id) ? 60 : 22)));
+    let maxY = Math.max(...places.map(w => w.y)) + bottom + 16;
+
+    if (this.isCompactScreen()) {
+      // Mai més ample del que cal: cada unitat del dibuix és, si hi cap, un píxel
+      const extraW = Math.max(0, this.stageWidth() - (maxX - minX)) / 2;
+      const extraH = Math.max(0, 320 - (maxY - minY)) / 2;
+      minX -= extraW;
+      maxX += extraW;
+      minY -= extraH;
+      maxY += extraH;
+    } else {
+      [minX, maxX] = this.fitRange(minX, maxX, width);
+      [minY, maxY] = this.fitRange(minY, maxY, height);
     }
+    return { x: Math.round(minX), y: Math.round(minY), w: Math.round(maxX - minX), h: Math.round(maxY - minY) };
+  }
 
-    const card = this.getCardSize();
-    const { totalW, pillH } = this.getPillsMetrics();
-    const halfX = Math.max(card.halfW + 22, totalW / 2 + 16);
-
-    let minX = Infinity;
-    let maxX = -Infinity;
-    let minY = Infinity;
-    let maxY = -Infinity;
-
-    for (const w of this.model.worlds) {
-      const hasSelfLoop = this.model.edges.some(e => e.from === w.id && e.to === w.id);
-
-      let topPad = card.halfH + 22;
-      if (hasSelfLoop) topPad = card.halfH + 62;
-
-      const bottomPad = card.halfH + 12 + pillH + 16;
-
-      minX = Math.min(minX, w.x - halfX);
-      maxX = Math.max(maxX, w.x + halfX);
-      minY = Math.min(minY, w.y - topPad);
-      maxY = Math.max(maxY, w.y + bottomPad);
-    }
-
-    let boxW = maxX - minX;
-    let boxH = maxY - minY;
-
-    const minW = 390;
-    const minH = 320;
-
-    if (boxW < minW) {
-      minX -= (minW - boxW) / 2;
-      boxW = minW;
-    }
-    if (boxH < minH) {
-      minY -= (minH - boxH) / 2;
-      boxH = minH;
-    }
-
-    return {
-      x: Math.round(minX),
-      y: Math.round(minY),
-      w: Math.round(boxW),
-      h: Math.round(boxH)
-    };
+  // De 0 a size si hi cap tot; si no, el tros més petit que ho agafi, amb size de mínim
+  fitRange(min, max, size) {
+    if (min >= 0 && max <= size) return [0, size];
+    const extra = Math.max(0, size - (max - min)) / 2;
+    return [min - extra, max + extra];
   }
 
   // Lloc per a una targeta nova sense tapar les altres (targeta + botons de sota).
   // Si el dibuix és ple, la posa més avall.
   findFreeSpot() {
-    const card = this.getCardSize();
-    const { pillH } = this.getPillsMetrics();
-    const { w: boxW, h: boxH } = this.getCardBox();
-    const { width, height } = this.options;
-    const lastInside = height - card.halfH - pillH - 14;
-    const overlap = (x, y) => this.model.worlds.reduce((sum, w) =>
+    const { halfW, top, bottom, needW: boxW, needH: boxH } = this.getWorldBox();
+    const view = this.computeDynamicViewBox();
+    const places = this.model.worlds.map(w => this.at(w));
+    const lastInside = view.y + view.h - bottom - 8;
+    const overlap = (x, y) => places.reduce((sum, w) =>
       sum + Math.max(0, boxW - Math.abs(w.x - x)) * Math.max(0, boxH - Math.abs(w.y - y)), 0);
-    const nearest = (x, y) => Math.min(...this.model.worlds.map(w => Math.hypot(w.x - x, w.y - y)));
+    const nearest = (x, y) => Math.min(...places.map(w => Math.hypot(w.x - x, w.y - y)));
 
     let best = null;
-    for (let x = Math.ceil(boxW / 2); x <= width - boxW / 2; x += 10) {
-      for (let y = card.halfH + 20; y <= lastInside + 2 * boxH; y += 10) {
+    for (let x = view.x + halfW + 16; x <= view.x + view.w - halfW - 16; x += 10) {
+      for (let y = view.y + top + 20; y <= lastInside + 2 * boxH; y += 10) {
         // Primer, que no en tapi cap; després, que quedi dins del dibuix i a prop de les altres
         const cost = [overlap(x, y), Math.max(0, y - lastInside), nearest(x, y)];
         const diff = best ? cost.map((c, i) => c - best.cost[i]).find(d => d !== 0) : -1;
         if (diff < 0) best = { x, y, cost };
       }
     }
-    return { x: best.x, y: best.y };
+    return { x: best.x / this.spread.x, y: best.y / this.spread.y };
   }
 
-  // Punt on un segment des del centre d'una targeta rectangular surt pel seu contorn
+  // Punt on un segment des del centre d'una targeta surt del seu contorn, botons inclosos
   rectBorderPoint(cx, cy, ux, uy, pad = 6) {
+    const k = this.textFactor();
     const { halfW, halfH } = this.getCardSize();
-    const hw = halfW + pad;
-    const hh = halfH + pad;
-    const tx = Math.abs(ux) > 0.001 ? hw / Math.abs(ux) : Infinity;
-    const ty = Math.abs(uy) > 0.001 ? hh / Math.abs(uy) : Infinity;
-    const t = Math.min(tx, ty);
+    const { totalW, totalH } = this.getPillsMetrics();
+    const exit = (hw, y0, y1) => {
+      const tx = Math.abs(ux) > 0.001 ? (hw * k + pad) / Math.abs(ux) : Infinity;
+      const ys = Math.abs(uy) > 0.001 ? [(y0 * k - pad) / uy, (y1 * k + pad) / uy].sort((a, b) => a - b) : [y0 <= 0 && y1 >= 0 ? 0 : Infinity, Infinity];
+      return Math.max(0, ys[0]) <= Math.min(tx, ys[1]) ? Math.min(tx, ys[1]) : 0;
+    };
+    const t = Math.max(exit(halfW, -halfH, halfH), exit(totalW / 2, halfH + 9, halfH + 9 + totalH));
     return { x: cx + ux * t, y: cy + uy * t };
   }
 
   getEdgeGeometry(fromW, toW, hasReverse) {
-    const { halfH } = this.getCardSize();
+    const { top } = this.getWorldBox();
     if (fromW.id === toW.id) {
       const x = fromW.x;
-      const y = fromW.y - halfH - 2;
+      const y = fromW.y - top - 2;
       const path = `M ${x - 20} ${y} C ${x - 48} ${y - 54}, ${x + 48} ${y - 54}, ${x + 20} ${y}`;
       return { path, isSelf: true, midX: x, midY: y - 42 };
     }
@@ -1179,7 +1271,7 @@ class MultiverseGraph {
     const ny = ux * curveOffset;
 
     const startPt = this.rectBorderPoint(fromW.x, fromW.y, ux, uy, 4);
-    const endPt = this.rectBorderPoint(toW.x, toW.y, -ux, -uy, 10);
+    const endPt = this.rectBorderPoint(toW.x, toW.y, -ux, -uy, 14);
 
     const sx = startPt.x + nx * 0.3;
     const sy = startPt.y + ny * 0.3;
@@ -1204,7 +1296,7 @@ class MultiverseGraph {
       if (!fromW || !toW) return;
 
       const hasReverse = edge.from !== edge.to && this.model.edges.some(e => e.from === edge.to && e.to === edge.from);
-      const geom = this.getEdgeGeometry(fromW, toW, hasReverse);
+      const geom = this.getEdgeGeometry(this.at(fromW), this.at(toW), hasReverse);
       const isWitness = scanState.witnessWorlds.includes(edge.to);
       const isCounter = scanState.counterWorlds.includes(edge.to);
       const color = isWitness ? '#10b981' : isCounter ? '#e11d48' : '#4f46e5';
@@ -1233,6 +1325,9 @@ class MultiverseGraph {
   }
 
   render() {
+    const focusedWorldId = this.worldsLayer.contains(document.activeElement)
+      ? document.activeElement.closest('.world-node')?.getAttribute('data-id')
+      : null;
     this.edgesLayer.innerHTML = '';
     this.worldsLayer.innerHTML = '';
 
@@ -1244,6 +1339,11 @@ class MultiverseGraph {
       this.currentViewBox = this.computeDynamicViewBox();
       const vb = this.currentViewBox;
       this.svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+      // Amb la lletra gran, el dibuix es desplaça de costat abans que encongir-se
+      const wide = compact && this.textFactor() > 1 && vb.w > this.stageWidth();
+      this.svg.style.width = wide ? `${vb.w}px` : '';
+      if (wide) this.scroller.setAttribute('tabindex', '0');
+      else this.scroller.removeAttribute('tabindex');
     }
 
     // 1. Dibuixem totes les fletxes de camins possibles
@@ -1253,7 +1353,7 @@ class MultiverseGraph {
       if (!fromW || !toW) return;
 
       const hasReverse = edge.from !== edge.to && this.model.edges.some(e => e.from === edge.to && e.to === edge.from);
-      const geom = this.getEdgeGeometry(fromW, toW, hasReverse);
+      const geom = this.getEdgeGeometry(this.at(fromW), this.at(toW), hasReverse);
 
       let edgeStatus = 'normal';
       if (this.scanState) {
@@ -1317,12 +1417,18 @@ class MultiverseGraph {
       const isPortalSource = this.portalSourceId === world.id;
 
       const truth = this.truthMap ? this.truthMap[world.id] : null;
-      const { propsList, pillW, pillH, gap, totalW } = pillsInfo;
+      const { propsList, pillW, pillH, gap, totalW, stacked } = pillsInfo;
 
+      const place = this.at(world);
+      const propsSummary = propsList.map(p => `${PROP_META[p].label}: ${world.props?.[p] ? 'sí' : 'no'}`).join(', ');
+      const truthSummary = truth === true ? ', fórmula certa' : truth === false ? ', fórmula falsa' : '';
       const g = el('g', {
-        transform: `translate(${world.x}, ${world.y})`,
+        transform: `translate(${place.x}, ${place.y}) scale(${this.textFactor()})`,
         class: `world-node ${isSelected ? 'is-selected' : ''} ${isPortalSource ? 'is-portal-source' : ''}`,
-        'data-id': world.id
+        'data-id': world.id,
+        tabindex: '0',
+        role: 'button',
+        'aria-label': `${world.name} (${propsSummary}${truthSummary}). Enter per seleccionar; fletxes del teclat per moure.`
       });
 
       // Marc de selecció o d'origen de camí
@@ -1367,7 +1473,7 @@ class MultiverseGraph {
       }));
 
       const titleText = el('text', {
-        x: 0,
+        x: compact ? -8 : -7, // deixa lloc al ✓ o al ✗ de la cantonada
         y: -card.halfH + (compact ? 19 : 16.5),
         'text-anchor': 'middle',
         fill: '#ffffff',
@@ -1415,8 +1521,8 @@ class MultiverseGraph {
       propsList.forEach((propName, pIdx) => {
         const isTrue = Boolean(world.props?.[propName]);
         const meta = PROP_META[propName];
-        const px = startX + pIdx * (pillW + gap);
-        const py = card.halfH + 9;
+        const px = stacked ? startX : startX + pIdx * (pillW + gap);
+        const py = card.halfH + 9 + (stacked ? pIdx * (pillH + gap) : 0);
 
         const pillG = el('g', {
           transform: `translate(${px}, ${py})`,
@@ -1434,6 +1540,7 @@ class MultiverseGraph {
 
         const shortWord = propsList.length === 1
           ? `${meta.emoji} ${meta.label}: ${isTrue ? 'SÍ' : 'NO'}`
+          : stacked ? `${meta.emoji} ${propName}: ${isTrue ? 'SÍ' : 'NO'}`
           : `${meta.emoji}${this.options.showLetters ? `${propName}:` : ' '}${isTrue ? 'SÍ' : 'NO'}`;
 
         const pText = el('text', {
@@ -1451,10 +1558,7 @@ class MultiverseGraph {
         pillG.addEventListener('click', (ev) => {
           ev.stopPropagation();
           if (!this.options.allowToggleProps) return;
-          world.props[propName] = !world.props[propName];
-          sfx.playToggle(world.props[propName]);
-          this.clearScan();
-          this.options.onChange(this.model);
+          this.toggleProp(world, propName);
         });
 
         g.appendChild(pillG);
@@ -1465,8 +1569,16 @@ class MultiverseGraph {
         this.handleWorldPointerDown(ev, world);
       });
 
+      g.addEventListener('keydown', (ev) => {
+        this.handleWorldKeyDown(ev, world);
+      });
+
       this.worldsLayer.appendChild(g);
     });
+
+    if (focusedWorldId) {
+      this.worldsLayer.querySelector(`[data-id="${focusedWorldId}"]`)?.focus({ preventScroll: true });
+    }
   }
 
   getSVGCoords(ev) {
@@ -1480,20 +1592,59 @@ class MultiverseGraph {
     };
   }
 
-  handleWorldPointerDown(ev, world) {
-    if (this.tool === 'delete') {
-      if (this.model.worlds.length <= 1) {
-        sfx.playError();
+  handleWorldKeyDown(ev, world) {
+    if (ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      if (this.tool === 'delete') {
+        this.removeWorld(world.id);
         return;
       }
-      this.model.worlds = this.model.worlds.filter(w => w.id !== world.id);
-      this.model.edges = this.model.edges.filter(e => e.from !== world.id && e.to !== world.id);
-      if (this.selectedWorldId === world.id) {
-        this.selectedWorldId = this.model.worlds[0]?.id || null;
+      if (this.tool === 'portal' && this.options.allowEditPortals) {
+        if (!this.portalSourceId) {
+          this.portalSourceId = world.id;
+          this.selectedWorldId = world.id;
+          sfx.playClick();
+          this.options.onSelectWorld(world.id);
+          this.render();
+        } else {
+          const src = this.portalSourceId;
+          this.portalSourceId = null;
+          this.togglePortal(src, world.id);
+        }
+        return;
       }
-      sfx.playPortal(false);
+      this.selectedWorldId = world.id;
+      sfx.playClick();
+      this.options.onSelectWorld(world.id);
+      this.render();
+      return;
+    }
+
+    const dirs = {
+      ArrowLeft: [-22, 0],
+      ArrowRight: [22, 0],
+      ArrowUp: [0, -22],
+      ArrowDown: [0, 22]
+    };
+    if (dirs[ev.key] && this.options.allowDrag) {
+      ev.preventDefault();
+      const [dx, dy] = dirs[ev.key];
+      const vb = this.currentViewBox || { x: 0, y: 0, w: this.options.width, h: this.options.height };
+      const { halfW, top, bottom } = this.getWorldBox();
+      const nextX = Math.max(vb.x + halfW + 8, Math.min(vb.x + vb.w - halfW - 8, this.at(world).x + dx));
+      const nextY = Math.max(vb.y + top + 8, Math.min(vb.y + vb.h - bottom - 8, this.at(world).y + dy));
+      world.x = nextX / this.spread.x;
+      world.y = nextY / this.spread.y;
+      this.selectedWorldId = world.id;
       this.clearScan();
+      this.render();
       this.options.onChange(this.model);
+    }
+  }
+
+  handleWorldPointerDown(ev, world) {
+    if (this.tool === 'delete') {
+      this.removeWorld(world.id);
       return;
     }
 
@@ -1502,7 +1653,7 @@ class MultiverseGraph {
         this.portalSourceId = world.id;
         this.selectedWorldId = world.id;
         sfx.playClick();
-        this.render();
+        this.options.onSelectWorld(world.id);
       } else {
         const src = this.portalSourceId;
         this.portalSourceId = null;
@@ -1519,12 +1670,34 @@ class MultiverseGraph {
       const pt = this.getSVGCoords(ev);
       this.dragging = {
         world,
-        offsetX: world.x - pt.x,
-        offsetY: world.y - pt.y,
+        offsetX: this.at(world).x - pt.x,
+        offsetY: this.at(world).y - pt.y,
         moved: false
       };
     }
     this.render();
+  }
+
+  toggleProp(world, prop) {
+    world.props[prop] = !world.props[prop];
+    sfx.playToggle(world.props[prop]);
+    this.clearScan();
+    this.options.onChange(this.model);
+  }
+
+  // Sempre ha de quedar una targeta
+  removeWorld(id) {
+    if (this.model.worlds.length <= 1) {
+      sfx.playError();
+      return;
+    }
+    this.model.worlds = this.model.worlds.filter(w => w.id !== id);
+    this.model.edges = this.model.edges.filter(e => e.from !== id && e.to !== id);
+    if (this.selectedWorldId === id) this.selectedWorldId = this.model.worlds[0].id;
+    if (this.portalSourceId === id) this.portalSourceId = null;
+    sfx.playPortal(false);
+    this.clearScan();
+    this.options.onChange(this.model);
   }
 
   togglePortal(fromId, toId) {
@@ -1550,13 +1723,19 @@ class MultiverseGraph {
       if (!this.dragging) return;
       const pt = this.getSVGCoords(ev);
       const vb = this.currentViewBox || { x: 0, y: 0, w: this.options.width, h: this.options.height };
-      const padX = 64;
-      const padY = 52;
-      this.dragging.world.x = Math.max(vb.x + padX, Math.min(vb.x + vb.w - padX, pt.x + this.dragging.offsetX));
-      this.dragging.world.y = Math.max(vb.y + padY, Math.min(vb.y + vb.h - 70, pt.y + this.dragging.offsetY));
+      const { halfW, top, bottom } = this.getWorldBox();
+      const x = Math.max(vb.x + halfW + 8, Math.min(vb.x + vb.w - halfW - 8, pt.x + this.dragging.offsetX));
+      const y = Math.max(vb.y + top + 8, Math.min(vb.y + vb.h - bottom - 8, pt.y + this.dragging.offsetY));
+      this.dragging.world.x = x / this.spread.x;
+      this.dragging.world.y = y / this.spread.y;
       this.dragging.moved = true;
       this.render();
     });
+
+    // Al mòbil, el fons del dibuix deixa desplaçar la pàgina; una targeta que s'arrossega, no
+    this.svg.addEventListener('touchmove', (ev) => {
+      if (this.dragging && ev.cancelable) ev.preventDefault();
+    }, { passive: false });
 
     const endDrag = () => {
       if (this.dragging) {
@@ -1571,11 +1750,7 @@ class MultiverseGraph {
           this.options.allowToggleProps &&
           (this.options.activeProps || []).length === 1
         ) {
-          const onlyProp = this.options.activeProps[0];
-          draggedWorld.props[onlyProp] = !draggedWorld.props[onlyProp];
-          sfx.playToggle(draggedWorld.props[onlyProp]);
-          this.clearScan();
-          this.options.onChange(this.model);
+          this.toggleProp(draggedWorld, this.options.activeProps[0]);
         }
       }
     };
@@ -1594,8 +1769,7 @@ class MultiverseGraph {
 
 
 // ===== js/practice.js =====
-// Pràctica guiada de missions i reptes: una frase per fer certa, una sola instrucció cada vegada
-// i un dibuix on només es pot tocar el que serveix.
+// Pràctica guiada de missions, reptes de construir i reptes de detectiu («Té raó en Krip?»).
 
 // El text diu sempre com estan les coses ara: "No plou", i no pas "Plou: NO"
 const PROP_TEXT = {
@@ -1611,7 +1785,9 @@ const SIGNS = {
   r: 'hi ha festa',
   '¬': 'no',
   '∧': 'i',
+  '∨': 'o (una, l\'altra o totes dues)',
   '→': 'si…, aleshores…',
+  '↔': 'si i només si',
   '◇': 'pot passar que',
   '□': 'segur que'
 };
@@ -1623,14 +1799,34 @@ let boardCount = 0;
 // Nom d'una targeta sense la icona del davant
 const plainName = (world) => world.name.replace(/^\S+\s/, '');
 
+// La fórmula sencera, què vol dir cada tros i què vol dir cada signe que hi surt (i cap més)
+function renderTaskSymbolsHtml(task) {
+  const { formula, pieces, symbolsNote } = task;
+  const text = task.phrase || task.claim || '';
+  const means = { ...SIGNS, ...task.means };
+  if (text.includes('però')) means['∧'] = 'i» o «però';
+  const signs = Object.keys(means).filter(sign => formula.includes(sign));
+  const list = (rows) => rows.map(([code, desc]) => `<li><code>${code}</code><span>${desc}</span></li>`).join('');
+  return `
+    <p class="pr-formula"><code>${formula}</code></p>
+    ${pieces ? `<p>Tros a tros:</p><ul class="pr-pieces">${list(pieces)}</ul>` : ''}
+    ${symbolsNote ? `<p>${symbolsNote}</p>` : ''}
+    <p>Aquí, cada signe vol dir:</p>
+    <ul class="pr-pieces pr-signs">${list(signs.map(sign => [sign, `«${means[sign]}»`]))}</ul>`;
+}
+
 // ==================== EL DIBUIX: TARGETES I FLETXES ====================
 class PracticeBoard {
-  constructor(container, onChange) {
+  constructor(container, onChange = () => {}) {
     this.container = container;
     this.onChange = onChange;
+    this.onPickWorld = null;
     this.markerId = `pr-arrow-${++boardCount}`;
     this.locked = false;
     this.points = [];
+    this.pickableWorlds = [];
+    this.pickedWorld = null;
+    this.wrongWorlds = [];
     this.container.addEventListener('click', (ev) => this.handleClick(ev));
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => this.drawArrows()).observe(this.container);
@@ -1642,28 +1838,38 @@ class PracticeBoard {
     this.model = JSON.parse(JSON.stringify(task.model));
     this.locked = false;
     this.points = [];
+    this.pickableWorlds = [];
+    this.pickedWorld = null;
+    this.wrongWorlds = [];
   }
 
   handleClick(ev) {
     const btn = ev.target.closest('button');
-    if (!btn || this.locked) return;
+    if (!btn) return;
+    if (btn.dataset.pick) {
+      this.onPickWorld?.(btn.dataset.pick);
+      return;
+    }
+    if (this.locked) return;
     if (btn.dataset.prop) {
       const { props } = this.model.worlds.find(w => w.id === btn.dataset.world);
       props[btn.dataset.prop] = !props[btn.dataset.prop];
       sfx.playToggle(props[btn.dataset.prop]);
-    } else {
+    } else if (btn.dataset.from && btn.dataset.to) {
       const { from, to } = btn.dataset;
       const idx = this.model.edges.findIndex(e => e.from === from && e.to === to);
       if (idx >= 0) this.model.edges.splice(idx, 1);
       else this.model.edges.push({ from, to });
       sfx.playPortal(idx < 0);
+    } else {
+      return;
     }
     this.onChange(this.model);
   }
 
   // Totes les fletxes que es dibuixen: les que hi són i, puntejades, les que es poden posar
   arrows() {
-    const editable = this.task.arrows || [];
+    const editable = this.task?.arrows || [];
     const same = (e, [from, to]) => e.from === from && e.to === to;
     return [
       ...this.model.edges.map(e => ({ ...e, on: true, editable: editable.some(pair => same(e, pair)) })),
@@ -1672,10 +1878,16 @@ class PracticeBoard {
     ];
   }
 
+  // Hi ha alguna fletxa que faci la volta per la dreta?
+  hasSideArrow() {
+    const rowOf = (id) => this.model.worlds.find(w => w.id === id)?.row || 1;
+    return this.arrows().some(a => a.from === a.to || rowOf(a.to) - rowOf(a.from) > 1);
+  }
+
   // Entre dues files cal més espai si hi ha d'anar un botó de fletxa
   hasButtonAbove(row) {
     const rowOf = (id) => this.model.worlds.find(w => w.id === id).row;
-    return (this.task.arrows || []).some(([from, to]) =>
+    return (this.task?.arrows || []).some(([from, to]) =>
       from === to ? rowOf(from) === row - 1 : rowOf(from) === row - 1 && rowOf(to) === row);
   }
 
@@ -1689,16 +1901,27 @@ class PracticeBoard {
   }
 
   cardHtml(world, is) {
-    const props = Object.keys(world.props).filter(prop =>
+    const props = Object.keys(world.props || {}).filter(prop =>
       world.edit?.includes(prop) || (!world.text && (!world.show || world.show.includes(prop))));
-    const note = this.task.cardNote?.(world, is);
+    const note = this.task?.cardNote?.(world, is);
+    const canPick = this.pickableWorlds.includes(world.id);
+    const isPicked = this.pickedWorld === world.id;
+    const isWrong = this.wrongWorlds.includes(world.id);
+    const pickHtml = isPicked
+      ? `<div class="pr-card-note is-ok">✓ Aquesta ho demostra!</div>`
+      : canPick
+        ? `<button type="button" class="pr-row pr-toggle pr-pick-btn ${isWrong ? 'is-wrong-pick' : ''}"
+            data-pick="${world.id}" aria-label="Tria ${plainName(world)} com a prova">${isWrong ? '✗ Mira\'n una altra' : '👆 És aquesta!'}</button>`
+        : '';
+
     return `
-      <div class="pr-card ${world.props.p ? 'is-rainy' : ''} ${world.row > 1 ? 'is-below' : ''} ${this.hasButtonAbove(world.row) ? 'has-button-above' : ''}" data-card="${world.id}"
+      <div class="pr-card ${world.props?.p ? 'is-rainy' : ''} ${world.row > 1 ? 'is-below' : ''} ${this.hasButtonAbove(world.row) ? 'has-button-above' : ''} ${isPicked ? 'is-picked-ok' : ''}" data-card="${world.id}"
         style="grid-row:${world.row};grid-column:${world.col || '1 / -1'}">
         <div class="pr-card-name">${world.name}</div>
         ${world.text ? `<div class="pr-row">${world.text}</div>` : ''}
         ${props.map(prop => this.rowHtml(world, prop)).join('')}
         ${note ? `<div class="pr-card-note ${note.ok ? 'is-ok' : 'is-err'}">${note.ok ? '✓' : '✗'} ${note.text}</div>` : ''}
+        ${pickHtml}
       </div>`;
   }
 
@@ -1724,8 +1947,11 @@ class PracticeBoard {
     return `<ul class="sr-only" aria-label="Fletxes del dibuix">${items.join('')}</ul>`;
   }
 
-  render(is) {
+  render(is = () => false) {
+    if (!this.model) return;
     const focused = this.container.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
+    const singleColWithSide = this.hasSideArrow() && !this.model.worlds.some(w => w.col);
+    this.container.classList.toggle('has-side-arrow', singleColWithSide);
     this.container.innerHTML = `
       <svg class="pr-arrows" aria-hidden="true"></svg>
       ${this.model.worlds.map(w => this.cardHtml(w, is)).join('')}
@@ -1749,23 +1975,26 @@ class PracticeBoard {
     const a = box(arrow.from);
     const b = box(arrow.to);
     const right = a.x + a.w;
+    const roomRight = Math.max(36, this.container.clientWidth - right - 6);
 
     // Fa la volta per la dreta i torna a la mateixa targeta
     if (arrow.from === arrow.to) {
       const top = a.y + a.h * 0.25;
       const bottom = a.y + a.h * 0.75;
+      const reach = Math.min(54, roomRight);
       return {
-        path: `M ${right} ${top} C ${right + 58} ${top - 20}, ${right + 58} ${bottom + 20}, ${right + 6} ${bottom}`,
-        btn: [right + 40, a.y + a.h + 22]
+        path: `M ${right} ${top} C ${right + reach} ${top - 18}, ${right + reach} ${bottom + 18}, ${right + 6} ${bottom}`,
+        btn: [right + Math.min(36, roomRight - 10), a.y + a.h + 22]
       };
     }
     // Se salta una targeta: passa per la dreta
     if (world(arrow.to).row - world(arrow.from).row > 1) {
       const y1 = a.y + a.h / 2;
       const y2 = b.y + b.h / 2;
+      const reach = Math.min(58, roomRight);
       return {
-        path: `M ${right} ${y1} C ${right + 64} ${y1 + 30}, ${right + 64} ${y2 - 30}, ${right + 6} ${y2}`,
-        btn: [right + 48, (y1 + y2) / 2]
+        path: `M ${right} ${y1} C ${right + reach} ${y1 + 28}, ${right + reach} ${y2 - 28}, ${right + 6} ${y2}`,
+        btn: [right + Math.min(42, roomRight - 10), (y1 + y2) / 2]
       };
     }
     // Baixa a la fila següent; a la targeta del mig, les fletxes se separen una mica
@@ -1779,7 +2008,8 @@ class PracticeBoard {
 
   drawArrows() {
     const svg = this.container.querySelector('.pr-arrows');
-    if (!svg || !this.container.offsetWidth) return;
+    if (!svg || !this.container.offsetWidth || !this.model) return;
+    const cw = this.container.clientWidth;
     const marker = (id, color) => `
       <marker id="${id}" viewBox="0 0 12 12" refX="8" refY="6" markerWidth="5" markerHeight="5" orient="auto">
         <path d="M 1 1 L 11 6 L 1 11 z" fill="${color}"/>
@@ -1789,7 +2019,9 @@ class PracticeBoard {
         const { path, btn } = this.geometry(arrow);
         const node = this.container.querySelector(`[data-from="${arrow.from}"][data-to="${arrow.to}"]`);
         if (node) {
-          node.style.left = `${btn[0]}px`;
+          const half = node.offsetWidth / 2;
+          const clampedX = half > 0 ? Math.max(half + 2, Math.min(btn[0], cw - half - 2)) : btn[0];
+          node.style.left = `${clampedX}px`;
           node.style.top = `${btn[1]}px`;
         }
         return `<path d="${path}" fill="none" stroke-width="4" stroke-linecap="round" stroke="${arrow.on ? ARROW_COLOR : GHOST_COLOR}"
@@ -1798,9 +2030,9 @@ class PracticeBoard {
   }
 }
 
-// ==================== LA PRÀCTICA SENCERA ====================
+// ==================== LA PRÀCTICA DE CONSTRUIR (MISSIONS I REPTES) ====================
 class Practice {
-  // onWin(task): s'ha acabat. onNext(): toca el botó de continuar.
+  // onWin(task): s'ha acabat per primer cop. onNext(): toca el botó de continuar.
   constructor(root, { onWin, onNext }) {
     this.root = root;
     this.onWin = onWin;
@@ -1816,6 +2048,7 @@ class Practice {
       <div class="pr-task" aria-live="polite">
         <div class="pr-count"></div>
         <p class="pr-ask"></p>
+        <p class="pr-free-tip" hidden></p>
         <p class="pr-help" hidden></p>
         <details class="pr-symbols" hidden><summary>✏️ Com s'escriu amb símbols?</summary><div class="pr-symbols-body"></div></details>
       </div>
@@ -1852,12 +2085,14 @@ class Practice {
     this.task = task;
     this.nextLabel = nextLabel;
     this.stepIdx = 0;
+    this.completed = false;
     this.board.load(task);
     this.$('.pr-sentence').textContent = `«${task.phrase}»`;
     this.act('help').hidden = false;
     this.act('next').hidden = true;
     this.act('next').textContent = nextLabel;
     this.$('.pr-task').classList.remove('is-won');
+    this.$('.pr-free-tip').hidden = true;
     this.$('.pr-symbols').hidden = true;
     this.$('.pr-symbols').open = false;
     this.refresh();
@@ -1874,57 +2109,63 @@ class Practice {
     const pending = steps.findIndex(s => !s.done);
     const won = pending < 0;
     this.step = steps[pending];
-    const advanced = pending > this.stepIdx;
+    const advanced = !this.completed && pending > this.stepIdx;
+    const firstWin = won && !this.completed;
+    if (firstWin) this.completed = true;
 
     const status = this.$('.pr-status');
-    status.textContent = won ? '✓ Ja és certa!' : '✗ Encara no ho és';
+    status.textContent = won ? '✓ Ja és certa!' : (this.completed ? '✗ Ara és falsa' : '✗ Encara no ho és');
     status.classList.toggle('is-ok', won);
     this.$('.pr-help').hidden = true;
+    this.$('.pr-task').classList.toggle('is-won', won);
 
+    const tip = this.$('.pr-free-tip');
     if (won) {
       this.$('.pr-count').textContent = '🎉 Ho has aconseguit!';
       this.$('.pr-ask').textContent = this.task.win;
+      tip.textContent = '🔬 Pots tocar el dibuix per provar què passa si ho canvies, o continuar.';
+      tip.hidden = false;
+    } else if (this.completed) {
+      // Ja havia guanyat i ara està experimentant lliurement amb els botons!
+      this.$('.pr-count').textContent = '🔬 Experimentant (ja tens el ✓ desat!)';
+      this.$('.pr-ask').textContent = `Ara la frase ha deixat de ser certa: ${this.step.ask}`;
+      tip.hidden = true;
     } else {
       this.$('.pr-count').textContent = (advanced ? '✅ Molt bé! Ara, el pas ' : '👉 Pas ') + `${pending + 1} de ${steps.length}`;
       this.$('.pr-ask').textContent = this.step.ask;
+      tip.hidden = true;
       this.stepIdx = pending;
     }
 
-    this.board.points = !won && this.task.guided ? this.step.point : [];
-    this.board.locked = won;
+    this.board.points = !won && !this.completed && this.task.guided ? this.step.point : [];
+    // No bloquegem el tauler en guanyar: així el nen pot experimentar el «què passaria si…»
+    this.board.locked = false;
     this.board.render(is);
-    if (won) this.finish();
-    else if (advanced) this.reveal('.pr-task');
+
+    if (firstWin) {
+      this.finishFirstWin();
+    } else if (this.completed) {
+      this.act('help').hidden = true;
+      this.act('next').hidden = false;
+    } else if (advanced) {
+      this.reveal('.pr-task');
+    }
   }
 
   showHelp() {
+    if (!this.step) return;
     const help = this.$('.pr-help');
     help.textContent = `💡 ${this.step.help}`;
     help.hidden = false;
     this.board.points = this.step.point;
     this.board.render((formula, worldId) => this.is(formula, worldId));
-    this.reveal('.is-pointed');
+    const pointed = this.$('.is-pointed');
+    if (pointed) this.reveal('.is-pointed');
   }
 
-  // La fórmula sencera, què vol dir cada tros i què vol dir cada signe que hi surt (i cap més)
-  symbolsHtml() {
-    const { formula, pieces, symbolsNote, phrase } = this.task;
-    const means = { ...SIGNS, ...this.task.means };
-    if (phrase.includes('però')) means['∧'] = 'i» o «però';
-    const signs = Object.keys(means).filter(sign => formula.includes(sign));
-    const list = (rows) => rows.map(([code, text]) => `<li><code>${code}</code><span>${text}</span></li>`).join('');
-    return `
-      <p class="pr-formula"><code>${formula}</code></p>
-      ${pieces ? `<p>Tros a tros:</p><ul class="pr-pieces">${list(pieces)}</ul>` : ''}
-      ${symbolsNote ? `<p>${symbolsNote}</p>` : ''}
-      <p>Aquí, cada signe vol dir:</p>
-      <ul class="pr-pieces pr-signs">${list(signs.map(sign => [sign, `«${means[sign]}»`]))}</ul>`;
-  }
-
-  finish() {
-    this.$('.pr-task').classList.add('is-won');
+  finishFirstWin() {
     this.$('.pr-symbols').hidden = false;
-    this.$('.pr-symbols-body').innerHTML = this.symbolsHtml();
+    this.$('.pr-symbols-body').innerHTML = renderTaskSymbolsHtml(this.task);
     this.act('help').hidden = true;
     this.act('next').hidden = false;
     this.onWin(this.task);
@@ -1932,9 +2173,161 @@ class Practice {
     this.reveal('.pr-task');
   }
 
-  // Es mou només si allò que cal mirar ha quedat fora de la vista
   reveal(selector) {
-    this.$(selector).scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    this.$(selector)?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
+}
+
+// ==================== MODE DETECTIU: «TÉ RAÓ EN KRIP?» ====================
+class DetectivePractice {
+  constructor(root, { onWin, onNext }) {
+    this.root = root;
+    this.onWin = onWin;
+    root.innerHTML = `
+      <div class="pr-phrase">
+        <img src="assets/img/krip-mascot.jpg" alt="" class="pr-krip" />
+        <div>
+          <span class="pr-lead">🕵️ En Krip mira aquest dibuix i afirma:</span>
+          <strong class="pr-sentence"></strong>
+          <span class="pr-status pr-detective-badge">🤔 Què en penses?</span>
+        </div>
+      </div>
+      <div class="pr-task" aria-live="polite">
+        <div class="pr-count"></div>
+        <p class="pr-ask"></p>
+        <div class="detective-verdict-row">
+          <button type="button" class="btn btn-verdict btn-verdict-yes" data-verdict="true">👍 Sí, té raó!</button>
+          <button type="button" class="btn btn-verdict btn-verdict-no" data-verdict="false">👎 No, s'equivoca!</button>
+        </div>
+        <p class="pr-help" hidden></p>
+        <details class="pr-symbols" hidden><summary>✏️ Com s'escriu amb símbols?</summary><div class="pr-symbols-body"></div></details>
+      </div>
+      <div class="pr-board"></div>
+      <div class="pr-actions">
+        <button type="button" class="btn btn-secondary btn-lg" data-act="reset" aria-label="Torna a començar">↺ Torna a provar</button>
+        <button type="button" class="btn btn-primary btn-lg" data-act="next" hidden></button>
+      </div>`;
+    this.board = new PracticeBoard(root.querySelector('.pr-board'));
+    this.board.onPickWorld = (worldId) => this.handlePickWorld(worldId);
+
+    root.querySelectorAll('[data-verdict]').forEach(btn => {
+      btn.addEventListener('click', () => this.handleVerdict(btn.dataset.verdict === 'true'));
+    });
+    root.querySelector('[data-act="reset"]').addEventListener('click', () => {
+      sfx.playClick();
+      this.load(this.task, this.nextLabel);
+    });
+    root.querySelector('[data-act="next"]').addEventListener('click', () => {
+      sfx.playClick();
+      onNext();
+    });
+  }
+
+  $(selector) {
+    return this.root.querySelector(selector);
+  }
+
+  load(task, nextLabel) {
+    this.task = task;
+    this.nextLabel = nextLabel;
+    this.phase = 'verdict'; // 'verdict' | 'proof' | 'won'
+    this.board.load(task);
+    this.board.locked = true;
+
+    this.$('.pr-sentence').textContent = `«${task.claim}»`;
+    const badge = this.$('.pr-status');
+    badge.textContent = '🤔 Té raó?';
+    badge.className = 'pr-status pr-detective-badge';
+
+    this.$('.pr-task').classList.remove('is-won');
+    this.$('.pr-count').textContent = task.proofAsk ? '👉 Pas 1 de 2 · Veredicte' : '👉 Veredicte de detectiu';
+    this.$('.pr-ask').textContent = 'Mira bé les targetes i cap on van les fletxes. Té raó en Krip?';
+    this.$('.detective-verdict-row').hidden = false;
+    this.root.querySelectorAll('[data-verdict]').forEach(b => {
+      b.disabled = false;
+      b.classList.remove('is-wrong-verdict');
+    });
+    this.$('.pr-help').hidden = true;
+    this.$('.pr-symbols').hidden = true;
+    this.$('.pr-symbols').open = false;
+    this.$('[data-act="next"]').hidden = true;
+    this.$('[data-act="next"]').textContent = nextLabel;
+
+    this.board.render();
+  }
+
+  handleVerdict(choice) {
+    if (this.phase !== 'verdict') return;
+    const help = this.$('.pr-help');
+
+    if (choice !== this.task.kripRight) {
+      sfx.playError();
+      const wrongBtn = this.$(`[data-verdict="${choice}"]`);
+      wrongBtn?.classList.add('is-wrong-verdict');
+      help.textContent = `💡 Pista: ${this.task.wrongVerdictHint}`;
+      help.hidden = false;
+      return;
+    }
+
+    sfx.playToggle(true);
+    help.hidden = true;
+    this.$('.detective-verdict-row').hidden = true;
+
+    if (this.task.proofAsk && this.task.proofRight?.length) {
+      this.phase = 'proof';
+      const badge = this.$('.pr-status');
+      badge.textContent = this.task.kripRight ? '👍 Té raó! On és la prova?' : '👎 S\'equivoca! On falla?';
+      this.$('.pr-count').textContent = '✅ Ben vist! Ara, el pas 2 de 2 · Toca la prova';
+      this.$('.pr-ask').textContent = this.task.proofAsk;
+      this.board.pickableWorlds = this.task.proofTargets || this.task.model.worlds.map(w => w.id);
+      this.board.render();
+      const firstPick = this.board.container.querySelector('[data-pick]');
+      firstPick?.focus({ preventScroll: true });
+    } else {
+      this.winCase(null);
+    }
+  }
+
+  handlePickWorld(worldId) {
+    if (this.phase !== 'proof') return;
+    const help = this.$('.pr-help');
+
+    if (!this.task.proofRight.includes(worldId)) {
+      sfx.playError();
+      if (!this.board.wrongWorlds.includes(worldId)) {
+        this.board.wrongWorlds.push(worldId);
+      }
+      help.textContent = `💡 ${this.task.wrongProofHint}`;
+      help.hidden = false;
+      this.board.render();
+      return;
+    }
+
+    help.hidden = true;
+    this.winCase(worldId);
+  }
+
+  winCase(pickedId) {
+    this.phase = 'won';
+    this.board.pickableWorlds = [];
+    this.board.pickedWorld = pickedId;
+    this.board.render();
+
+    const badge = this.$('.pr-status');
+    badge.textContent = this.task.kripRight ? '✓ En Krip tenia raó!' : '✓ L\'has enxampat: era falsa!';
+    badge.classList.add('is-ok');
+
+    this.$('.pr-task').classList.add('is-won');
+    this.$('.pr-count').textContent = '🎉 Cas resolt, detectiu!';
+    this.$('.pr-ask').textContent = this.task.win;
+    this.$('.pr-symbols').hidden = false;
+    this.$('.pr-symbols-body').innerHTML = renderTaskSymbolsHtml(this.task);
+
+    const nextBtn = this.$('[data-act="next"]');
+    nextBtn.hidden = false;
+    this.onWin(this.task);
+    nextBtn.focus({ preventScroll: true });
+    this.$('.pr-task')?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
 }
 
@@ -1953,12 +2346,13 @@ const RANKS = [
 ];
 
 const BADGES = [
-  { id: 'zero_hero', icon: '🌱', name: 'Des de Zero!', desc: 'Fas servir bé les paraules NO i I.' },
+  { id: 'zero_hero', icon: '🌱', name: 'Des de Zero!', desc: 'Fas servir bé les paraules NO, I i O.' },
   { id: 'first_jump', icon: '🚪', name: 'Primera Porta', desc: 'Poses la teva primera fletxa.' },
   { id: 'diamond_radar', icon: '💎', name: 'Ull del Diamant', desc: 'Saps quan una cosa pot passar (◇).' },
   { id: 'cube_shield', icon: '🛡️', name: 'Seguretat Total', desc: 'Saps quan una cosa és segura (□).' },
-  { id: 'portal_master', icon: '🎓', name: 'Graduat en Lògica Modal', desc: 'Acabes les 9 missions.' },
-  { id: 'architect', icon: '🏗️', name: 'Dissenyador d\'Escenaris', desc: 'Supera 3 reptes de construir.' },
+  { id: 'portal_master', icon: '🎓', name: 'Graduat en Lògica Modal', desc: 'Acabes totes les missions.' },
+  { id: 'architect', icon: '🏗️', name: 'Dissenyador d\'Escenaris', desc: 'Supera 4 reptes de construir.' },
+  { id: 'detective_eye', icon: '🕵️', name: 'Ull de Detectiu', desc: 'Resol 4 casos de «Té raó en Krip?».' },
   { id: 'speedster', icon: '⚡', name: 'Reflexos Lògics', desc: 'Encerta 5 preguntes seguides.' }
 ];
 
@@ -2027,20 +2421,18 @@ const MISSIONS = [
     id: 'm1',
     number: 1,
     title: 'Festa sense pluja',
-    subtitle: 'Tres paraules petites: NO, I, O',
+    subtitle: 'Dues paraules petites: NO i I',
     icon: '🎉',
     xp: 75,
-    badgeUnlock: 'zero_hero',
     image: 'assets/img/doors-scenarios.jpg',
     kripQuote: 'Avui fem una festa al pati! Què necessitem perquè surti bé?',
     storyHtml: `
-      <p>Cada dia fem servir aquestes tres paraules:</p>
+      <p>Cada dia fem servir aquestes dues paraules:</p>
       <ul class="story-list">
         <li><strong>NO</strong> capgira la frase.<br><em>«No plou» és cert quan «Plou» és fals.</em></li>
-        <li><strong>I</strong> ho vol tot.<br><em>«No plou i hi ha festa»: han de passar les dues coses.</em></li>
-        <li><strong>O</strong> en té prou amb una.<br><em>«Plou o hi ha festa»: ha de passar una de les dues coses, o totes dues.</em></li>
+        <li><strong>I</strong> ho vol tot alhora.<br><em>«No plou i hi ha festa»: han de passar totes dues coses.</em></li>
       </ul>
-      ${curious('Cada paraula té un dibuix: NO és <code>¬</code>, I és <code>∧</code> i O és <code>∨</code>. El paraigua és la lletra <code>q</code> i la festa, la <code>r</code>. Així, <code>¬p ∧ r</code> es llegeix «No plou i hi ha festa».')}
+      ${curious('Cada paraula té un dibuix: NO és <code>¬</code> i I és <code>∧</code>. El paraigua és la lletra <code>q</code> i la festa, la <code>r</code>. Així, <code>¬p ∧ r</code> es llegeix «No plou i hi ha festa».')}
     `,
     phrase: 'No plou, i no portes paraigua, i hi ha festa.',
     formula: '¬p ∧ ¬q ∧ r',
@@ -2049,7 +2441,6 @@ const MISSIONS = [
       ['∧ ¬q', 'i no portes paraigua'],
       ['∧ r', 'i hi ha festa']
     ],
-    guided: true,
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Avui', row: 1, props: { p: true, q: true, r: false }, edit: ['p', 'q', 'r'] }
@@ -2057,32 +2448,95 @@ const MISSIONS = [
       edges: []
     },
     getSteps(model, is) {
+      const pending = [];
+      const points = [];
+      if (!is('¬p')) {
+        pending.push('que no plogui');
+        points.push({ world: 'w1', prop: 'p' });
+      }
+      if (!is('¬q')) {
+        pending.push('treure el paraigua');
+        points.push({ world: 'w1', prop: 'q' });
+      }
+      if (!is('r')) {
+        pending.push('posar la festa');
+        points.push({ world: 'w1', prop: 'r' });
+      }
       return [
         {
-          ask: 'Fes que no plogui.',
-          help: 'Toca el botó «🌧️ Plou».',
-          point: [{ world: 'w1', prop: 'p' }],
-          done: is('¬p')
-        },
-        {
-          ask: 'Ja no cal el paraigua. Treu-lo!',
-          help: 'Toca el botó «☂️ Amb paraigua».',
-          point: [{ world: 'w1', prop: 'q' }],
-          done: is('¬q')
-        },
-        {
-          ask: 'Només falta la festa. Posa-la!',
-          help: 'Toca el botó «🚫 Sense festa».',
-          point: [{ world: 'w1', prop: 'r' }],
-          done: is('r')
+          ask: pending.length === 3
+            ? 'Canvia els botons d\'Avui (en l\'ordre que vulguis!) perquè es compleixin totes tres coses.'
+            : `Molt bé! Encara falta: ${pending.join(' i ')}.`,
+          help: `Toca els botons que falten a la targeta 🏠 Avui per aconseguir ${pending.join(' i ')}.`,
+          point: points,
+          done: is('¬p ∧ ¬q ∧ r')
         }
       ];
     },
     win: 'Quina festa! La frase demanava tres coses unides amb la paraula I. Passen totes tres, i per això és certa.'
   },
   {
-    id: 'm2',
+    id: 'm1b',
     number: 2,
+    title: 'Plou o hi ha festa',
+    subtitle: 'La paraula O: amb una n\'hi ha prou!',
+    icon: '🎈',
+    xp: 75,
+    badgeUnlock: 'zero_hero',
+    image: 'assets/img/doors-scenarios.jpg',
+    kripQuote: 'I què passa amb la paraula O? En lògica amaga una sorpresa molt útil!',
+    storyHtml: `
+      <p>Quan diem <strong>«Plou O hi ha festa»</strong>, n'hi ha prou amb una de les dues coses:</p>
+      <ul class="story-list">
+        <li>🌧️ Si només plou: <strong>és certa ✓</strong></li>
+        <li>🎉 Si només hi ha festa: <strong>és certa ✓</strong></li>
+        <li>🌧️🎉 I si plou <strong>i també</strong> hi ha festa? <strong>També és certa ✓!</strong></li>
+        <li>☀️🚫 Només és <strong>falsa ✗</strong> quan no passa cap de les dues coses.</li>
+      </ul>
+      <div class="rule-box cyan-box">
+        <strong>En lògica, «A o B» vol dir:</strong><br>
+        una cosa, o l'altra, o totes dues!
+      </div>
+      ${curious('La paraula O s\'escriu amb una ve baixa sense palet: <code>∨</code>. Així, <code>p ∨ r</code> vol dir «Plou o hi ha festa» (o totes dues coses!).')}
+    `,
+    phrase: 'Plou o hi ha festa.',
+    formula: 'p ∨ r',
+    pieces: [
+      ['p', 'Plou'],
+      ['∨ r', 'o hi ha festa']
+    ],
+    checkAt: ['w1', 'w2'],
+    model: {
+      worlds: [
+        { id: 'w1', name: '📅 Dissabte', row: 1, col: 1, props: { p: false, r: false }, edit: ['r'] },
+        { id: 'w2', name: '📅 Diumenge', row: 1, col: 2, props: { p: false, r: false }, edit: ['p', 'r'] }
+      ],
+      edges: []
+    },
+    cardNote: (world, is) => is('p ∨ r', world.id)
+      ? { ok: true, text: 'Certa' }
+      : { ok: false, text: 'Falsa' },
+    getSteps(model, is) {
+      return [
+        {
+          ask: 'Dissabte fa sol i no hi ha festa: la frase és falsa. Posa-hi festa perquè sigui certa!',
+          help: 'A 📅 Dissabte, toca «🚫 Sense festa».',
+          point: [{ world: 'w1', prop: 'r' }],
+          done: is('p ∨ r', 'w1')
+        },
+        {
+          ask: 'Diumenge tampoc no passa cap de les dues coses. Fes-la certa com vulguis: amb pluja, amb festa, o amb totes dues!',
+          help: 'A 📅 Diumenge, toca «☀️ No plou» o «🚫 Sense festa» (o tots dos!).',
+          point: [{ world: 'w2', prop: 'p' }, { world: 'w2', prop: 'r' }],
+          done: is('p ∨ r', 'w2')
+        }
+      ];
+    },
+    win: ' Fantàstic! Amb una sola cosa ja és certa. (Prova ara de posar pluja I festa alhora a Diumenge: veuràs que amb «O» continua sent certa!).'
+  },
+  {
+    id: 'm2',
+    number: 3,
     title: 'La promesa del paraigua',
     subtitle: 'Si plou, porto paraigua',
     icon: '☂️',
@@ -2101,7 +2555,7 @@ const MISSIONS = [
         <strong>Només es trenca d'una manera:</strong><br>
         plou i no portes paraigua.
       </div>
-      ${curious('«Si plou, porto paraigua» s\'escriu <code>p → q</code>. Aquest signe <code>→</code> vol dir «si… aleshores…». No és com les fletxes entre targetes que veuràs a la missió 3.')}
+      ${curious('«Si plou, porto paraigua» s\'escriu <code>p → q</code>. Aquest signe <code>→</code> vol dir «si… aleshores…». No és com les fletxes entre targetes que veuràs a la missió 4.')}
     `,
     phrase: 'Si plou, porto paraigua.',
     formula: 'p → q',
@@ -2111,7 +2565,6 @@ const MISSIONS = [
     ],
     means: { q: 'porto paraigua' },
     checkAt: ['w1', 'w2'],
-    guided: true,
     model: {
       worlds: [
         { id: 'w1', name: '📅 Dilluns', row: 1, col: 1, props: { p: true, q: false }, edit: ['q'] },
@@ -2131,8 +2584,8 @@ const MISSIONS = [
           done: is('q', 'w1')
         },
         {
-          ask: 'Dimarts també l\'has trencat, i ja no tens cap més paraigua. Fes que dimarts no plogui.',
-          help: 'A la targeta 📅 Dimarts, toca «🌧️ Plou».',
+          ask: 'Dimarts també l\'has trencat, i ja no tens cap més paraigua. Com ho arregles?',
+          help: 'Fes que dimarts no plogui: toca «🌧️ Plou» a 📅 Dimarts.',
           point: [{ world: 'w2', prop: 'p' }],
           done: is('¬p', 'w2')
         }
@@ -2142,7 +2595,7 @@ const MISSIONS = [
   },
   {
     id: 'm3',
-    number: 3,
+    number: 4,
     title: 'Què pot passar?',
     subtitle: 'Les fletxes porten al que pot passar',
     icon: '🚪',
@@ -2163,7 +2616,6 @@ const MISSIONS = [
     phrase: 'A la tarda pot ploure.',
     formula: '◇p',
     means: { '◇': 'a la tarda pot passar que' },
-    guided: true,
     arrows: [['w1', 'w2']],
     model: {
       worlds: [
@@ -2175,7 +2627,7 @@ const MISSIONS = [
     getSteps(model) {
       return [
         {
-          ask: 'Falta la fletxa que va d\'Ara a la Tarda. Posa-la!',
+          ask: 'Encara no surt cap fletxa d\'Ara cap a la Tarda. Connecta-les!',
           help: 'Toca el botó «➕ Posa», entre les dues targetes.',
           point: [{ from: 'w1', to: 'w2' }],
           done: hasArrow(model, 'w1', 'w2')
@@ -2186,7 +2638,7 @@ const MISSIONS = [
   },
   {
     id: 'm4',
-    number: 4,
+    number: 5,
     title: 'El diamant: pot passar',
     subtitle: 'Amb una targeta n\'hi ha prou',
     icon: '💎',
@@ -2246,7 +2698,7 @@ const MISSIONS = [
   },
   {
     id: 'm5',
-    number: 5,
+    number: 6,
     title: 'El quadrat: segur',
     subtitle: 'Ha de passar a totes les targetes',
     icon: '🛡️',
@@ -2315,7 +2767,7 @@ const MISSIONS = [
   },
   {
     id: 'm6',
-    number: 6,
+    number: 7,
     title: 'Segur que podràs!',
     subtitle: 'El quadrat i el diamant, junts',
     icon: '🌈',
@@ -2382,7 +2834,7 @@ const MISSIONS = [
   },
   {
     id: 'm7',
-    number: 7,
+    number: 8,
     title: 'Ara també compta?',
     subtitle: 'La fletxa que fa la volta ↺',
     icon: '⚙️',
@@ -2438,7 +2890,7 @@ const MISSIONS = [
   },
   {
     id: 'm8',
-    number: 8,
+    number: 9,
     title: 'La festa sorpresa',
     subtitle: 'Estar segur o tenir dubtes',
     icon: '🕵️',
@@ -2500,6 +2952,7 @@ const MISSIONS = [
 ];
 
 // Mateix format que les missions, sense assenyalar res fins que es demana ajuda.
+// Inclou reptes oberts amb múltiples solucions possibles!
 const BUILDER_CHALLENGES = [
   {
     id: 'c1',
@@ -2536,6 +2989,45 @@ const BUILDER_CHALLENGES = [
     win: 'En una tarda plou i en l\'altra no. Per això pot ploure, però no és segur.'
   },
   {
+    id: 'c_or',
+    title: 'Pluja o festa segura!',
+    xp: 85,
+    phrase: 'Segur que plourà o hi haurà festa, però no és segur que plogui.',
+    formula: '□(p ∨ r) ∧ ¬□p',
+    pieces: [
+      ['□(p ∨ r)', 'Segur que plourà o hi haurà festa'],
+      ['∧ ¬□p', 'però no és segur que plogui']
+    ],
+    means: { '□': 'a totes les tardes és veritat que' },
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: false, r: false }, edit: ['p', 'r'] },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: false, r: false }, edit: ['p', 'r'] }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    },
+    cardNote: (world, is) => world.id === 'w1' ? null
+      : is('p ∨ r', world.id) ? { ok: true, text: 'Plou o festa' } : { ok: false, text: 'Ni plou ni festa' },
+    getSteps(model, is) {
+      const badOr = ['w2', 'w3'].filter(id => !is('p ∨ r', id));
+      const allRain = is('□p');
+      return [{
+        ask: badOr.length > 0
+          ? 'Repte lliure! A cada tarda ha de passar com a mínim una cosa (pluja o festa), sense que plogui a totes dues.'
+          : 'A totes dues tardes passa alguna cosa, però ara plou a totes dues! Fes que en una tarda no plogui (però hi hagi festa!).',
+        help: badOr.length > 0
+          ? 'Per exemple: posa pluja a una tarda i festa a l\'altra!'
+          : 'Treu la pluja d\'una tarda i assegura\'t que allà hi hagi festa 🎉.',
+        point: badOr.length > 0
+          ? badOr.flatMap(world => [{ world, prop: 'p' }, { world, prop: 'r' }])
+          : allRain ? [{ world: 'w2', prop: 'p' }, { world: 'w3', prop: 'p' }] : [],
+        done: is('□(p ∨ r) ∧ ¬□p')
+      }];
+    },
+    win: 'Que bo! A totes dues tardes passa «pluja o festa» (és segur!), però no plou a totes dues. Hi ha diverses maneres de resoldre\'l!'
+  },
+  {
     id: 'c3',
     title: 'Només amb fletxes',
     xp: 90,
@@ -2569,6 +3061,48 @@ const BUILDER_CHALLENGES = [
       }];
     },
     win: 'Ara l\'única fletxa porta a una tarda amb pluja 🌧️. La Tarda B ja no compta, perquè no hi arriba cap fletxa.'
+  },
+  {
+    id: 'c_promise',
+    title: 'Paraigua a punt (lliure)',
+    xp: 105,
+    phrase: 'Pot ploure i pot no ploure, i és segur que si plou portes paraigua.',
+    formula: '◇p ∧ ◇¬p ∧ □(p → q)',
+    pieces: [
+      ['◇p', 'Pot ploure'],
+      ['∧ ◇¬p', 'i pot no ploure'],
+      ['∧ □(p → q)', 'i és segur que si plou portes paraigua']
+    ],
+    arrows: [['w1', 'w2'], ['w1', 'w3']],
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: true, q: false }, edit: ['p', 'q'] },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: true, q: false }, edit: ['p', 'q'] }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    },
+    cardNote: (world, is) => world.id === 'w1' ? null
+      : is('p → q', world.id) ? { ok: true, text: 'Promesa bé' } : { ok: false, text: 'Promesa trencada' },
+    getSteps(model, is) {
+      const bothArrows = hasArrow(model, 'w1', 'w2') && hasArrow(model, 'w1', 'w3');
+      const broken = ['w2', 'w3'].filter(id => hasArrow(model, 'w1', id) && !is('p → q', id));
+      return [{
+        ask: !bothArrows
+          ? 'Perquè pugui ploure i pugui no ploure alhora, necessites fletxes cap a dues tardes diferents!'
+          : broken.length > 0
+            ? 'Repte lliure! Hi ha d\'haver una tarda amb pluja, una sense, i cap promesa trencada.'
+            : ' Les promeses estan bé, però ara el temps és igual a les dues tardes! Fes que en una plogui (amb paraigua) i en l\'altra no.',
+        help: !bothArrows
+          ? 'Posa les dues fletxes d\'Ara cap a Tarda A i Tarda B.'
+          : 'Posa 🌧️ Plou + ☂️ Amb paraigua en una tarda, i ☀️ No plou a l\'altra!',
+        point: !bothArrows
+          ? [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+          : [{ world: 'w2', prop: 'q' }, { world: 'w3', prop: 'p' }],
+        done: is('◇p ∧ ◇¬p ∧ □(p → q)')
+      }];
+    },
+    win: 'Disseny impecable! Pot ploure (en una tarda plou), pot fer sol (a l\'altra no plou) i mai no et mulles sense paraigua.'
   },
   {
     id: 'c4',
@@ -2655,6 +3189,75 @@ const BUILDER_CHALLENGES = [
     win: 'Amb un pas només pots arribar a Demà, i allà plou 🌧️: és segur. Amb dos passos arribes a Demà passat, i allà no plou ☀️: ja no és segur.'
   },
   {
+    id: 'c_loop',
+    title: 'Pluja ara, sol després',
+    xp: 130,
+    phrase: 'Ara plou, però és segur que no plourà.',
+    formula: 'p ∧ □¬p',
+    pieces: [
+      ['p', 'Ara plou'],
+      ['∧ □¬p', 'però és segur que no plourà']
+    ],
+    means: { '□': 'on porten les fletxes, segur que' },
+    arrows: [['w1', 'w1']],
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false }, edit: ['p'] },
+        { id: 'w2', name: '🚪 Tarda', row: 2, props: { p: true }, edit: ['p'] }
+      ],
+      edges: [
+        { from: 'w1', to: 'w1' },
+        { from: 'w1', to: 'w2' }
+      ]
+    },
+    getSteps(model, is) {
+      const pts = [];
+      if (!is('p', 'w1')) pts.push({ world: 'w1', prop: 'p' });
+      if (hasArrow(model, 'w1', 'w1')) pts.push({ from: 'w1', to: 'w1' });
+      if (is('p', 'w2')) pts.push({ world: 'w2', prop: 'p' });
+      return [{
+        ask: 'Repte lliure! Ara ha de ploure, però cap fletxa que surti d\'Ara no pot anar a un lloc amb pluja.',
+        help: 'Posa pluja a 🏠 Ara, treu la fletxa ↺ que torna a Ara, i treu la pluja de 🚪 Tarda!',
+        point: pts,
+        done: is('p ∧ □¬p')
+      }];
+    },
+    win: 'Molt bé! Com que has tret la fletxa ↺, el que passa Ara no espatlla el que passarà a la Tarda.'
+  },
+  {
+    id: 'c_epistemic',
+    title: 'Falsa seguretat (lliure)',
+    xp: 135,
+    phrase: 'De debò no hi ha festa, però l\'Astra està segura que n\'hi ha.',
+    formula: '¬r ∧ □r',
+    pieces: [
+      ['¬r', 'De debò no hi ha festa'],
+      ['∧ □r', 'però l\'Astra està segura que hi ha festa']
+    ],
+    means: { '□': 'l\'Astra està segura que' },
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 De debò', row: 1, props: { r: true }, edit: ['r'] },
+        { id: 'w2', name: '💭 Idea A', row: 2, col: 1, props: { r: true }, edit: ['r'] },
+        { id: 'w3', name: '💭 Idea B', row: 2, col: 2, props: { r: false }, edit: ['r'] }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    },
+    getSteps(model, is) {
+      const pts = [];
+      if (is('r', 'w1')) pts.push({ world: 'w1', prop: 'r' });
+      if (!is('r', 'w2')) pts.push({ world: 'w2', prop: 'r' });
+      if (!is('r', 'w3')) pts.push({ world: 'w3', prop: 'r' });
+      return [{
+        ask: 'Repte lliure! L\'Astra es pot equivocar: fes que s\'imagini festa a totes les seves idees encara que de debò no n\'hi hagi.',
+        help: 'Treu la festa de 🏠 De debò i posa festa tant a 💭 Idea A com a 💭 Idea B.',
+        point: pts,
+        done: is('¬r ∧ □r')
+      }];
+    },
+    win: 'Exacte! Es pot estar segur d\'una cosa que en realitat és falsa (perquè de «De debò» no surt la fletxa ↺ cap a si mateixa!).'
+  },
+  {
     id: 'c2',
     title: 'Un cas ben estrany',
     xp: 80,
@@ -2677,6 +3280,186 @@ const BUILDER_CHALLENGES = [
       }];
     },
     win: 'Que estrany! 🤯 «Segur» només falla si una fletxa porta a una targeta on no plou. Ara no hi ha cap fletxa, i per tant no pot fallar. En lògica, això compta com a cert.'
+  }
+];
+
+// Reptes de llegir i jutjar un dibuix: «Té raó en Krip?»
+// Quan hi ha "proofAsk", després d'encertar el veredicte cal tocar la targeta que ho demostra!
+const DETECTIVE_CHALLENGES = [
+  {
+    id: 'd1',
+    title: 'Tot alhora?',
+    xp: 60,
+    claim: 'Avui plou i hi ha festa.',
+    formula: 'p ∧ r',
+    pieces: [
+      ['p', 'Plou'],
+      ['∧ r', 'i hi ha festa']
+    ],
+    kripRight: false,
+    wrongVerdictHint: 'La paraula I ho vol tot! Mira la targeta d\'Avui: hi passen totes dues coses?',
+    win: 'L\'has enxampat! Plou 🌧️, però no hi ha festa. Com que la paraula I demana totes dues coses, la frase d\'en Krip és falsa.',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Avui', row: 1, props: { p: true, r: false } }
+      ],
+      edges: []
+    }
+  },
+  {
+    id: 'd2',
+    title: 'El truc de la O',
+    xp: 70,
+    claim: 'Avui plou o hi ha festa.',
+    formula: 'p ∨ r',
+    pieces: [
+      ['p', 'Plou'],
+      ['∨ r', 'o hi ha festa']
+    ],
+    kripRight: true,
+    wrongVerdictHint: 'Recorda com funciona la O en lògica: si passen totes dues coses alhora, també val!',
+    win: 'En Krip té tota la raó! Plou i també hi ha festa 🎉. En lògica, «A o B» és cert quan en passa una i també quan passen totes dues!',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Avui', row: 1, props: { p: true, r: true } }
+      ],
+      edges: []
+    }
+  },
+  {
+    id: 'd3',
+    title: 'Dia de sol sense paraigua',
+    xp: 75,
+    claim: 'No he trencat la promesa: si plou, porto paraigua.',
+    formula: 'p → q',
+    pieces: [
+      ['p →', 'Si plou,'],
+      ['q', 'porto paraigua']
+    ],
+    means: { q: 'porto paraigua' },
+    kripRight: true,
+    wrongVerdictHint: 'La promesa només parlava dels dies de pluja. Avui plou?',
+    win: 'Té raó! Avui fa sol ☀️. Com que no plou, no ha pogut trencar la promesa encara que hagi deixat el paraigua a casa.',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Avui', row: 1, props: { p: false, q: false } }
+      ],
+      edges: []
+    }
+  },
+  {
+    id: 'd4',
+    title: 'Busca el testimoni',
+    xp: 85,
+    claim: 'A la tarda pot haver-hi festa.',
+    formula: '◇r',
+    means: { '◇': 'a la tarda pot passar que' },
+    kripRight: true,
+    wrongVerdictHint: 'Per dir «pot passar», amb una sola tarda on arribi una fletxa i hi hagi festa ja n\'hi ha prou!',
+    proofAsk: 'Té raó! Ara toca la targeta que demostra que pot haver-hi festa.',
+    proofTargets: ['w2', 'w3'],
+    proofRight: ['w3'],
+    wrongProofHint: 'A la Tarda A no hi ha festa. Mira l\'altra tarda on arriba una fletxa!',
+    win: 'Exacte! La fletxa que arriba a la Tarda B troba una festa 🎉. Amb una targeta testimoni n\'hi ha prou per a ◇r!',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: false, r: false } },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: true, r: true } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
+  },
+  {
+    id: 'd5',
+    title: 'Caça el contraexemple!',
+    xp: 95,
+    claim: 'Segur que a la tarda plourà.',
+    formula: '□p',
+    means: { '□': 'a la tarda segur que' },
+    kripRight: false,
+    wrongVerdictHint: '«Segur» vol dir a TOTES les tardes on porten les fletxes. Mira-les totes dues!',
+    proofAsk: 'S\'equivoca! Toca la targeta que li espatlla el «segur» (el contraexemple).',
+    proofTargets: ['w2', 'w3'],
+    proofRight: ['w3'],
+    wrongProofHint: 'A la Tarda A sí que hi plou 🌧️. Toca la tarda on NO plou!',
+    win: 'Caçat! A la Tarda B hi arriba una fletxa i hi fa sol ☀️. Amb una sola targeta que falli, ja no és segur!',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: true } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: true } },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: false } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
+  },
+  {
+    id: 'd6',
+    title: 'La targeta trampa',
+    xp: 105,
+    claim: 'Segur que a la tarda plourà.',
+    formula: '□p',
+    means: { '□': 'a la tarda segur que' },
+    kripRight: true,
+    wrongVerdictHint: 'Fixa\'t molt bé en les fletxes! Hi arriba alguna fletxa, a la Tarda B?',
+    proofAsk: 'Molt ben vist, no has caigut al parany! Toca l\'única tarda que compta de debò.',
+    proofTargets: ['w2', 'w3'],
+    proofRight: ['w2'],
+    wrongProofHint: 'A la Tarda B no hi arriba cap fletxa, així que no compta! Toca la tarda on sí que arriba la fletxa.',
+    win: 'Brillant! Encara que a la Tarda B faci sol, no hi porta cap fletxa i no compta. L\'única fletxa va a la Tarda A, i allà plou 🌧️!',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: true } },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: false } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }]
+    }
+  },
+  {
+    id: 'd7',
+    title: 'Compte amb la volta ↺',
+    xp: 115,
+    claim: 'Segur que plou a tot arreu on porten les fletxes del Matí.',
+    formula: '□p',
+    means: { '□': 'a totes les targetes on porten les fletxes, segur que' },
+    kripRight: false,
+    wrongVerdictHint: 'Mira el costat dret de la targeta 🌅 Matí: en surt una fletxa que fa la volta ↺ i torna al Matí!',
+    proofAsk: 'Enxampat! Toca la targeta on arriba una fletxa del Matí i NO hi plou.',
+    proofTargets: ['w1', 'w2'],
+    proofRight: ['w1'],
+    wrongProofHint: 'A la Tarda sí que hi plou 🌧️. Però la fletxa ↺ torna al Matí, i al Matí fa sol!',
+    win: 'Quin ull de detectiu! La fletxa ↺ fa que el mateix 🌅 Matí també compti, i al Matí no plou ☀️. Per això □p és falsa!',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🌅 Matí', row: 1, props: { p: false } },
+        { id: 'w2', name: '🌇 Tarda', row: 2, props: { p: true } }
+      ],
+      edges: [{ from: 'w1', to: 'w1' }, { from: 'w1', to: 'w2' }]
+    }
+  },
+  {
+    id: 'd8',
+    title: 'El secret de l\'Astra',
+    xp: 120,
+    claim: 'L\'Astra té dubtes de si hi ha festa.',
+    formula: '◇r ∧ ◇¬r',
+    pieces: [
+      ['◇r', 'L\'Astra creu que potser hi ha festa'],
+      ['∧ ◇¬r', 'i també creu que potser no n\'hi ha']
+    ],
+    means: { '◇': 'l\'Astra creu que potser' },
+    kripRight: false,
+    wrongVerdictHint: 'Per tenir dubtes s\'ha d\'imaginar una idea amb festa i una idea sense festa. Mira les dues idees de l\'Astra!',
+    win: 'Exacte, s\'equivoca! A totes dues idees de l\'Astra hi ha festa 🎉: no té cap dubte, n\'està ben segura! (Ja no és sorpresa!).',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 De debò', row: 1, props: { r: true } },
+        { id: 'w2', name: '💭 Idea A', row: 2, col: 1, props: { r: true } },
+        { id: 'w3', name: '💭 Idea B', row: 2, col: 2, props: { r: true } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
   }
 ];
 
@@ -2728,24 +3511,48 @@ const EASY_QUIZ_BANK = [
   },
   {
     id: 'k07',
-    q: 'Surten dues fletxes: una va a una tarda amb pluja 🌧️ i l\'altra a una tarda sense pluja ☀️. Què pots dir?',
+    q: 'Mira aquest dibuix. Què pots dir des d\'«Ara»?',
     options: ['Pot ploure, però no és segur.', 'Segur que plourà.', 'No pot ploure.'],
     correct: 0,
-    explain: 'Hi ha una targeta amb pluja: pot ploure. Però n\'hi ha una altra sense: no és segur.'
+    explain: 'Hi ha una targeta amb pluja: pot ploure. Però n\'hi ha una altra sense: no és segur.',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: true } },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: false } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
   },
   {
     id: 'k08',
-    q: 'Surten dues fletxes, i totes dues van a tardes amb pluja 🌧️. Què pots dir?',
+    q: 'Mira cap on van les fletxes d\'«Ara». Què pots dir?',
     options: ['Segur que plourà.', 'Potser no plourà.', 'No pot ploure.'],
     correct: 0,
-    explain: 'Plou a totes les targetes on arriben les fletxes. Això vol dir «segur».'
+    explain: 'Plou a totes les targetes on arriben les fletxes. Això vol dir «segur».',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: true } },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: true } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
   },
   {
     id: 'k09',
-    q: 'Surten dues fletxes, i totes dues van a tardes sense pluja ☀️. Què pots dir?',
+    q: 'Mira les dues tardes d\'aquest dibuix. Què pots dir?',
     options: ['No pot ploure.', 'Pot ploure.', 'Segur que plourà.'],
     correct: 0,
-    explain: 'Cap fletxa porta a una targeta amb pluja. Per això no pot ploure.'
+    explain: 'Cap fletxa porta a una targeta amb pluja. Per això no pot ploure.',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: true } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: false } },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: false } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
   },
   {
     id: 'k10',
@@ -2763,10 +3570,18 @@ const EASY_QUIZ_BANK = [
   },
   {
     id: 'k12',
-    q: 'Hi ha una targeta amb pluja, però no hi arriba cap fletxa. Compta?',
-    options: ['No, no compta.', 'Sí, compta igual.', 'Només compta si és de tarda.'],
+    q: 'Mira la Tarda B (hi plou, però no hi arriba cap fletxa). Pot ploure a la tarda?',
+    options: ['No: a la Tarda B no hi arriba cap fletxa.', 'Sí: a la Tarda B hi plou.', 'Segur que plourà.'],
     correct: 0,
-    explain: 'Només compten les targetes on arriben les fletxes.'
+    explain: 'Només compten les targetes on arriben les fletxes! L\'única fletxa va a la Tarda A, on fa sol.',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: false } },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: true } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }]
+    }
   },
   {
     id: 'k13',
@@ -2784,24 +3599,47 @@ const EASY_QUIZ_BANK = [
   },
   {
     id: 'k15',
-    q: 'L\'Astra s\'imagina un dia amb festa 🎉 i un dia sense festa. Què li passa?',
+    q: 'Mira les dues idees que s\'imagina l\'Astra. Què li passa?',
     options: ['Té dubtes.', 'Està segura que hi ha festa.', 'Està segura que no n\'hi ha.'],
     correct: 0,
-    explain: 'S\'imagina les dues coses. Per això té dubtes.'
+    explain: 'S\'imagina una idea amb festa i una sense. Per això té dubtes.',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 De debò', row: 1, props: { r: true } },
+        { id: 'w2', name: '💭 Idea A', row: 2, col: 1, props: { r: true } },
+        { id: 'w3', name: '💭 Idea B', row: 2, col: 2, props: { r: false } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
   },
   {
     id: 'k16',
-    q: 'A totes les idees de l\'Astra hi ha festa 🎉. Què li passa?',
+    q: 'Mira què s\'imagina l\'Astra a totes les seves idees. Què li passa?',
     options: ['Està segura que hi ha festa.', 'Té dubtes.', 'Està segura que no n\'hi ha.'],
     correct: 0,
-    explain: 'Si hi ha festa a totes les idees, n\'està segura.'
+    explain: 'Si hi ha festa a totes les seves idees, n\'està segura (encara que de debò no n\'hi hagi!).',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 De debò', row: 1, props: { r: false } },
+        { id: 'w2', name: '💭 Idea A', row: 2, col: 1, props: { r: true } },
+        { id: 'w3', name: '💭 Idea B', row: 2, col: 2, props: { r: true } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
   },
   {
     id: 'k17',
-    q: 'Una fletxa fa la volta i torna a la mateixa targeta ↺. Què vol dir?',
-    options: ['Que aquesta targeta també compta.', 'Que aquesta targeta no compta.', 'Que has de tornar a començar.'],
+    q: 'Mira la fletxa que fa la volta i torna al Matí ↺. Què vol dir?',
+    options: ['Que el Matí també compta.', 'Que el Matí no compta.', 'Que a la Tarda no hi plou.'],
     correct: 0,
-    explain: 'La fletxa ↺ arriba a la mateixa targeta. Per això aquella targeta també compta.'
+    explain: 'La fletxa ↺ arriba a la mateixa targeta. Per això el Matí també compta (i com que al Matí no plou, no és segur que plogui!).',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🌅 Matí', row: 1, props: { p: false } },
+        { id: 'w2', name: '🌇 Tarda', row: 2, props: { p: true } }
+      ],
+      edges: [{ from: 'w1', to: 'w1' }, { from: 'w1', to: 'w2' }]
+    }
   },
   {
     id: 'k18',
@@ -2809,6 +3647,21 @@ const EASY_QUIZ_BANK = [
     options: ['Segur que no plourà.', 'Potser no plourà.', 'No és segur que plogui.'],
     correct: 0,
     explain: 'Si no pot ploure, no plou en cap targeta: segur que no plourà.'
+  },
+  {
+    id: 'k19',
+    q: 'Mira les dues tardes del dibuix. Quina d\'aquestes frases és CERTA?',
+    options: ['Segur que plourà o hi haurà festa.', 'Segur que plourà.', 'Segur que hi haurà festa.'],
+    correct: 0,
+    explain: 'A la Tarda A plou i a la Tarda B hi ha festa: a totes dues tardes es compleix «plou o hi ha festa»!',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: true, r: false } },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: false, r: true } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
   }
 ];
 
@@ -3253,6 +4106,20 @@ const LAB_PRESETS = [
 // ==================== ESTAT DEL JUGADOR (LocalStorage) ====================
 const STORAGE_KEY = 'multivers_modal_save_v1';
 
+function emptyState() {
+  return {
+    xp: 0,
+    completedMissions: [],
+    completedBuilders: [],
+    completedDetectives: [],
+    badges: [],
+    rewardedQuestions: [],
+    bestQuizScore: 0,
+    bestEasyHits: 0,
+    playedEasyQuiz: false
+  };
+}
+
 const state = loadState();
 
 function loadState() {
@@ -3264,20 +4131,16 @@ function loadState() {
         xp: parsed.xp || 0,
         completedMissions: parsed.completedMissions || [],
         completedBuilders: parsed.completedBuilders || [],
+        completedDetectives: parsed.completedDetectives || [],
         badges: parsed.badges || [],
         rewardedQuestions: parsed.rewardedQuestions || [],
-        bestQuizScore: parsed.bestQuizScore || 0
+        bestQuizScore: parsed.bestQuizScore || 0,
+        bestEasyHits: parsed.bestEasyHits || 0,
+        playedEasyQuiz: Boolean(parsed.playedEasyQuiz)
       };
     }
   } catch (_) {}
-  return {
-    xp: 0,
-    completedMissions: [],
-    completedBuilders: [],
-    badges: [],
-    rewardedQuestions: [],
-    bestQuizScore: 0
-  };
+  return emptyState();
 }
 
 function saveState() {
@@ -3397,6 +4260,7 @@ document.getElementById('btn-text-size')?.addEventListener('click', () => {
   currentTextScale = TEXT_SCALES[nextIdx];
   localStorage.setItem('mm_text_scale', currentTextScale);
   applyTextScale(currentTextScale);
+  labGraph.refreshLayout();
 });
 
 document.getElementById('btn-sound').addEventListener('click', () => {
@@ -3453,6 +4317,45 @@ function renderHomeGrid() {
       </div>
     `;
   }).join('');
+}
+
+function initResetProgress() {
+  const defaultRow = document.getElementById('reset-progress-default');
+  const confirmRow = document.getElementById('reset-progress-confirm');
+  const askBtn = document.getElementById('btn-reset-ask');
+  const cancelBtn = document.getElementById('btn-reset-cancel');
+  const confirmBtn = document.getElementById('btn-reset-confirm');
+  if (!askBtn || !cancelBtn || !confirmBtn) return;
+
+  askBtn.addEventListener('click', () => {
+    sfx.playClick();
+    defaultRow.classList.add('hidden');
+    confirmRow.classList.remove('hidden');
+    cancelBtn.focus();
+  });
+
+  cancelBtn.addEventListener('click', () => {
+    sfx.playClick();
+    confirmRow.classList.add('hidden');
+    defaultRow.classList.remove('hidden');
+    askBtn.focus();
+  });
+
+  confirmBtn.addEventListener('click', () => {
+    Object.assign(state, emptyState());
+    saveState();
+    sfx.playPortal(false);
+    confirmRow.classList.add('hidden');
+    defaultRow.classList.remove('hidden');
+    updateHUD();
+    renderHomeGrid();
+    loadMission(0);
+    loadBuilderChallenge(0);
+    loadDetectiveChallenge(0);
+    updateQuizLobbyScores();
+    stopQuizToLobby();
+    showToast('🌱', 'PROGRÉS REINICIAT', 'Tot a punt per començar des de zero!');
+  });
 }
 
 // ==================== SECCIÓ 2: MISSIONS ====================
@@ -3562,6 +4465,60 @@ function loadMission(idx) {
 // ==================== SECCIÓ 3: LABORATORI DEL MULTIVERS ====================
 let labGraph = null;
 let currentLabAST = null;
+let pbMode = 'maybe';
+let pbWhat = 'p';
+
+const PB_WHAT_MAP = {
+  p: { expr: 'p', atom: true },
+  notp: { expr: '¬p', atom: true },
+  q: { expr: 'q', atom: true },
+  r: { expr: 'r', atom: true },
+  pandr: { expr: 'p ∧ r', atom: false },
+  porr: { expr: 'p ∨ r', atom: false },
+  pimpq: { expr: 'p → q', atom: false }
+};
+
+function buildPhraseFormula(mode, whatKey) {
+  const { expr, atom } = PB_WHAT_MAP[whatKey] || PB_WHAT_MAP.p;
+  const wrap = (op) => atom ? `${op}${expr}` : `${op}(${expr})`;
+  if (mode === 'here') return expr;
+  if (mode === 'dia') return wrap('◇');
+  if (mode === 'box') return wrap('□');
+  if (mode === 'imp') return wrap('¬◇');
+  if (mode === 'maybe') return `${wrap('◇')} ∧ ${wrap('¬□')}`;
+  if (mode === 'surecan') return wrap('□◇');
+  return expr;
+}
+
+function syncPhraseBuilderButtons(formulaStr) {
+  const clean = formulaStr.trim().replace(/\s+/g, ' ');
+  let matchedMode = null;
+  let matchedWhat = null;
+  for (const m of ['here', 'dia', 'box', 'maybe', 'imp', 'surecan']) {
+    for (const w of Object.keys(PB_WHAT_MAP)) {
+      if (buildPhraseFormula(m, w) === clean) {
+        matchedMode = m;
+        matchedWhat = w;
+        break;
+      }
+    }
+    if (matchedMode) break;
+  }
+  if (matchedMode) {
+    pbMode = matchedMode;
+    pbWhat = matchedWhat;
+  }
+  document.querySelectorAll('[data-pb-mode]').forEach(btn => {
+    const on = btn.dataset.pbMode === matchedMode;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+  document.querySelectorAll('[data-pb-what]').forEach(btn => {
+    const on = btn.dataset.pbWhat === matchedWhat;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+}
 
 function initLabSection() {
   const container = document.getElementById('lab-graph-container');
@@ -3598,16 +4555,18 @@ function initLabSection() {
   document.querySelectorAll('[data-ltool]').forEach(btn => {
     btn.addEventListener('click', () => {
       sfx.playClick();
-      document.querySelectorAll('[data-ltool]').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      document.querySelectorAll('[data-ltool]').forEach(b => {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-pressed', b === btn);
+      });
       labGraph.setTool(btn.dataset.ltool);
     });
   });
 
-  // Afegir nou món
+  // Afegir nova targeta
   document.getElementById('btn-lab-add-world').addEventListener('click', () => {
     if (labGraph.model.worlds.length >= 8) {
-      showToast('🚪', 'LÍMIT D\'ESCENARIS', 'Màxim 8 escenaris alhora al visor!');
+      showToast('🚪', 'LÍMIT DE TARGETES', 'Màxim 8 targetes alhora al visor!');
       return;
     }
     const existingNums = labGraph.model.worlds.map(w => parseInt(w.id.replace(/\D/g, ''), 10) || 0);
@@ -3617,19 +4576,40 @@ function initLabSection() {
 
     const newWorld = {
       id: `w${nextNum}`,
-      name: `🚪 Escenari ${nextNum} (w${sub})`,
+      name: `🚪 Targeta ${nextNum} (w${sub})`,
       ...labGraph.findFreeSpot(),
       skin: (nextNum - 1) % 5,
       props: { p: nextNum % 2 === 0, q: false, r: false }
     };
     labGraph.model.worlds.push(newWorld);
     labGraph.selectedWorldId = newWorld.id;
+    labGraph.refreshLayout();
     sfx.playPortal(true);
     refreshLabEvaluation();
   });
 
-  // Entrada de fórmula i teclat modal
+  // Constructor de frases amb paraules
   const formulaInput = document.getElementById('lab-formula-input');
+
+  document.querySelectorAll('[data-pb-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sfx.playClick();
+      pbMode = btn.dataset.pbMode;
+      formulaInput.value = buildPhraseFormula(pbMode, pbWhat);
+      refreshLabEvaluation(true);
+    });
+  });
+
+  document.querySelectorAll('[data-pb-what]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sfx.playClick();
+      pbWhat = btn.dataset.pbWhat;
+      formulaInput.value = buildPhraseFormula(pbMode, pbWhat);
+      refreshLabEvaluation(true);
+    });
+  });
+
+  // Entrada de fórmula i teclat modal
   formulaInput.addEventListener('input', () => refreshLabEvaluation());
 
   document.querySelectorAll('#lab-keypad .sym-btn').forEach(btn => {
@@ -3662,6 +4642,8 @@ function initLabSection() {
     refreshLabEvaluation(true);
   });
 
+  document.getElementById('lab-cards-body').addEventListener('click', onLabCardsClick);
+
   // Carrega el primer preset inicial
   labGraph.setModel(LAB_PRESETS[0].model);
   refreshLabEvaluation();
@@ -3670,6 +4652,7 @@ function initLabSection() {
 function refreshLabEvaluation(animateRay = false) {
   const inputStr = document.getElementById('lab-formula-input').value;
   const errEl = document.getElementById('lab-formula-error');
+  syncPhraseBuilderButtons(inputStr);
   labGraph.clearScan(); // les fletxes ressaltades eren de la fórmula o la targeta d'abans
 
   try {
@@ -3687,18 +4670,18 @@ function refreshLabEvaluation(animateRay = false) {
     document.getElementById('lab-trace-title').innerHTML = trace.title;
     document.getElementById('lab-trace-body').innerHTML = trace.html;
 
-    // Desglossament pas a pas de les subfórmules al món seleccionat
+    // Desglossament pas a pas de les subfórmules (incloent el que hi ha dins de □ i ◇!)
     const steps = breakdownSubformulas(currentLabAST, labGraph.model, wId);
     const wName = labGraph.model.worlds.find(w => w.id === wId)?.name || 'w₁';
     const stepsEl = document.getElementById('lab-subformula-steps');
     stepsEl.innerHTML = `
-      <div class="substeps-heading">🧩 Desglossament pas a pas a <strong>${wName}</strong>:</div>
+      <div class="substeps-heading">🧩 Desglossament pas a pas des de <strong>${wName}</strong>:</div>
       <div class="substeps-row">
         ${steps.map((st, idx) => `
-          <div class="substep-chip ${st.value ? 'st-true' : 'st-false'}">
+          <div class="substep-chip ${st.mixed ? 'st-mixed' : st.value ? 'st-true' : 'st-false'}">
             <span class="st-num">${idx + 1}.</span>
             <code>${st.formula}</code>
-            <strong>${st.value ? '✓ CERT' : '✗ FALS'}</strong>
+            <strong>${st.badge || (st.value ? '✓ CERT' : '✗ FALS')}</strong>
             <span class="st-why">${st.why}</span>
           </div>
         `).join('')}
@@ -3718,22 +4701,89 @@ function refreshLabEvaluation(animateRay = false) {
     labGraph.setTruthMap(null);
   }
 
+  renderLabCards();
   renderFramePropertiesPanel();
+}
+
+// Panell de botons: tria una targeta, canvia què hi passa i posa o treu les fletxes que en surten
+function renderLabCards() {
+  const body = document.getElementById('lab-cards-body');
+  const focusedKey = body.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+  const { worlds, edges } = labGraph.model;
+  const card = worlds.find(w => w.id === labGraph.selectedWorldId) || worlds[0];
+  const button = (key, pressed, html) =>
+    `<button type="button" class="tool-btn lab-card-btn" data-key="${key}" aria-pressed="${pressed}">${html}</button>`;
+  const row = (id, title, html) => `
+    <div class="lab-cards-row" role="group" aria-labelledby="${id}">
+      <span class="lab-cards-label" id="${id}">${title}</span>
+      <div class="lab-cards-btns">${html}</div>
+    </div>`;
+
+  body.innerHTML =
+    row('lab-cards-pick', '1. Tria una targeta:', worlds.map(w => {
+      const truth = labGraph.truthMap?.[w.id];
+      const mark = truth === undefined ? '' : ` <span aria-hidden="true">${truth ? '✓' : '✗'}</span><span class="sr-only">, la fórmula hi és ${truth ? 'certa' : 'falsa'}</span>`;
+      return button(`card:${w.id}`, w.id === card.id, w.name + mark);
+    }).join('')) +
+    row('lab-cards-props', `2. Què passa a «${plainName(card)}»?`, Object.keys(PROP_META).map(prop => {
+      const { emoji, label } = PROP_META[prop];
+      return button(`prop:${prop}`, card.props[prop], `${emoji} ${label} (${prop}): <strong>${card.props[prop] ? 'SÍ' : 'NO'}</strong>`);
+    }).join('')) +
+    row('lab-cards-arrows', '3. Fletxes que en surten, cap a:', worlds.map(w => {
+      const on = edges.some(e => e.from === card.id && e.to === w.id);
+      return button(`arrow:${w.id}`, on, `<span aria-hidden="true">${on ? '✅' : '➕'}</span> ${w.id === card.id ? 'La mateixa targeta' : plainName(w)}`);
+    }).join('')) +
+    `<button type="button" class="tool-btn lab-card-delete" data-key="delete" ${worlds.length > 1 ? '' : 'disabled'}>🗑️ Esborra «${plainName(card)}»</button>`;
+
+  // En refer els botons es perdria el focus del teclat
+  if (focusedKey) {
+    const keep = [...body.querySelectorAll('[data-key]')].find(b => b.dataset.key === focusedKey && b.dataset.key !== 'delete');
+    (keep || body.querySelector(`[data-key="card:${card.id}"]`)).focus();
+  }
+}
+
+function onLabCardsClick(ev) {
+  const btn = ev.target.closest('[data-key]');
+  if (!btn) return;
+  const [action, id] = btn.dataset.key.split(':');
+  const card = labGraph.model.worlds.find(w => w.id === labGraph.selectedWorldId);
+  let done;
+  if (action === 'card') {
+    sfx.playClick();
+    labGraph.selectedWorldId = id;
+    refreshLabEvaluation();
+    labGraph.showSelected();
+    done = `Has triat ${plainName(labGraph.model.worlds.find(w => w.id === id))}.`;
+  } else if (action === 'prop') {
+    labGraph.toggleProp(card, id);
+    done = `${PROP_META[id].label}: ${card.props[id] ? 'sí' : 'no'}.`;
+  } else if (action === 'arrow') {
+    labGraph.togglePortal(card.id, id);
+    done = labGraph.model.edges.some(e => e.from === card.id && e.to === id) ? 'Fletxa posada.' : 'Fletxa treta.';
+  } else {
+    labGraph.removeWorld(card.id);
+    done = `${plainName(card)}: targeta esborrada.`;
+  }
+  const now = labGraph.model.worlds.find(w => w.id === labGraph.selectedWorldId);
+  const truth = labGraph.truthMap?.[now.id];
+  document.getElementById('lab-cards-status').textContent =
+    done + (truth === undefined ? '' : ` A ${plainName(now)}, la fórmula és ${truth ? 'certa' : 'falsa'}.`);
 }
 
 function renderFramePropertiesPanel() {
   const props = checkFrameProperties(labGraph.model);
   const rows = [
-    { key: 'reflexive', name: 'Reflexiva (T)', desc: 'Cada escenari té bucle cap a si mateix', ok: props.reflexive },
-    { key: 'serial', name: 'Serial (D)', desc: 'De cada escenari surt ≥ 1 camí possible', ok: props.serial },
-    { key: 'symmetric', name: 'Simètrica (B)', desc: 'Tots els camins són d\'anada i tornada', ok: props.symmetric },
-    { key: 'transitive', name: 'Transitiva (4)', desc: 'Dreceres directes a→b→c ⇒ a→c', ok: props.transitive },
+    { key: 'reflexive', name: 'Reflexiva (T)', desc: 'Cada targeta té fletxa ↺ cap a si mateixa', ok: props.reflexive },
+    { key: 'serial', name: 'Serial (D)', desc: 'De cada targeta surt com a mínim 1 fletxa', ok: props.serial },
+    { key: 'symmetric', name: 'Simètrica (B)', desc: 'Totes les fletxes són d\'anada i tornada', ok: props.symmetric },
+    { key: 'transitive', name: 'Transitiva (4)', desc: 'Si vas d\'A a B i de B a C, hi ha drecera d\'A a C', ok: props.transitive },
+    { key: 'euclidean', name: 'Euclidiana (5)', desc: 'Si d\'una targeta vas a dues, es connecten entre si', ok: props.euclidean },
     { key: 's5', name: 'Equivalència (S5)', desc: 'Reflexiva, simètrica i transitiva alhora', ok: props.reflexive && props.symmetric && props.transitive }
   ];
 
   const container = document.getElementById('lab-frame-props');
   container.innerHTML = rows.map(r => `
-    <div class="frame-prop-item ${r.ok ? 'is-ok' : ''}">
+    <div class="frame-prop-item ${r.ok ? 'is-ok' : ''}" data-prop="${r.key}" tabindex="-1">
       <div>
         <div class="fp-title">${r.ok ? '✅' : '⚪'} ${r.name}</div>
         <div class="fp-desc">${r.desc}</div>
@@ -3747,9 +4797,10 @@ function renderFramePropertiesPanel() {
       const added = enforceFrameProperty(labGraph.model, btn.dataset.enforce);
       sfx.playPortal(true);
       if (added > 0) {
-        showToast('🌀', 'LLEI DE PORTALS APLICADA', `S'han obert ${added} nous portals automàticament!`);
+        showToast('➡️', 'REGLA APLICADA', `S'han afegit ${added} fletxes noves automàticament!`);
       }
       refreshLabEvaluation(true);
+      container.querySelector(`[data-prop="${btn.dataset.enforce}"]`).focus(); // el botó ja no hi és
     });
   });
 
@@ -3757,20 +4808,33 @@ function renderFramePropertiesPanel() {
   chips.innerHTML = props.systems.map(s => `<span class="sys-chip">${s}</span>`).join('');
 }
 
-// ==================== SECCIÓ 4: ARENA DE REPTES (CONSTRUCTOR + QUIZ) ====================
+// ==================== SECCIÓ 4: ARENA DE REPTES (CONSTRUCTOR + DETECTIU + QUIZ) ====================
 let builderPractice = null;
 let currentBuilderIdx = 0;
+let detectivePractice = null;
+let currentDetectiveIdx = 0;
+
+function switchArenaMode(mode) {
+  document.querySelectorAll('#tab-arena .arena-tab-btn').forEach(btn => {
+    const active = btn.dataset.amode === mode;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+  document.querySelectorAll('#tab-arena .arena-subpanel').forEach(p => {
+    p.classList.toggle('active', p.id === `arena-${mode}`);
+  });
+  requestAnimationFrame(() => {
+    if (mode === 'builder') builderPractice?.board.drawArrows();
+    if (mode === 'detective') detectivePractice?.board.drawArrows();
+  });
+}
 
 function initArenaSection() {
   // Commutador de mode intern d'Arena
-  document.querySelectorAll('.arena-tab-btn').forEach(btn => {
+  document.querySelectorAll('#tab-arena .arena-tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       sfx.playClick();
-      document.querySelectorAll('.arena-tab-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      document.querySelectorAll('.arena-subpanel').forEach(p => {
-        p.classList.toggle('active', p.id === `arena-${btn.dataset.amode}`);
-      });
+      switchArenaMode(btn.dataset.amode);
     });
   });
 
@@ -3783,7 +4847,7 @@ function initArenaSection() {
         state.completedBuilders.push(ch.id);
         saveState();
         awardXP(ch.xp);
-        if (state.completedBuilders.length >= 3) unlockBadge('architect');
+        if (state.completedBuilders.length >= 4) unlockBadge('architect');
       }
       renderBuilderPicker();
     },
@@ -3792,13 +4856,38 @@ function initArenaSection() {
         loadBuilderChallenge(currentBuilderIdx + 1);
         window.scrollTo(0, 0);
       } else {
-        document.querySelector('[data-amode="quiz"]').click();
+        switchArenaMode('detective');
+        window.scrollTo(0, 0);
+      }
+    }
+  });
+
+  // 2) Reptes de detectiu («Té raó en Krip?»)
+  detectivePractice = new DetectivePractice(document.getElementById('detective-practice'), {
+    onWin: (ch) => {
+      sfx.playSuccess();
+      launchConfetti(80);
+      if (!state.completedDetectives.includes(ch.id)) {
+        state.completedDetectives.push(ch.id);
+        saveState();
+        awardXP(ch.xp);
+        if (state.completedDetectives.length >= 4) unlockBadge('detective_eye');
+      }
+      renderDetectivePicker();
+    },
+    onNext: () => {
+      if (currentDetectiveIdx < DETECTIVE_CHALLENGES.length - 1) {
+        loadDetectiveChallenge(currentDetectiveIdx + 1);
+        window.scrollTo(0, 0);
+      } else {
+        switchArenaMode('quiz');
         window.scrollTo(0, 0);
       }
     }
   });
 
   loadBuilderChallenge(0);
+  loadDetectiveChallenge(0);
   initQuizSection();
 }
 
@@ -3828,10 +4917,40 @@ function loadBuilderChallenge(idx) {
   const ch = BUILDER_CHALLENGES[idx];
   currentBuilderIdx = idx;
   renderBuilderPicker();
-  builderPractice.load(ch, idx < BUILDER_CHALLENGES.length - 1 ? 'Repte següent →' : 'Ara, les preguntes →');
+  builderPractice.load(ch, idx < BUILDER_CHALLENGES.length - 1 ? 'Repte següent →' : 'Ara, fes de detectiu →');
+}
+
+function renderDetectivePicker() {
+  const bar = document.getElementById('detective-level-bar');
+  bar.innerHTML = DETECTIVE_CHALLENGES.map((c, idx) => {
+    const done = state.completedDetectives.includes(c.id);
+    return `
+      <button class="step-pill ${idx === currentDetectiveIdx ? 'active' : ''} ${done ? 'done' : ''}" data-didx="${idx}">
+        <span>${done ? '✅' : '🕵️'}</span>
+        <span>${idx + 1}. ${c.title}</span>
+      </button>
+    `;
+  }).join('');
+
+  bar.querySelectorAll('[data-didx]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sfx.playClick();
+      loadDetectiveChallenge(Number(btn.dataset.didx));
+    });
+  });
+
+  scrollToActivePill(bar);
+}
+
+function loadDetectiveChallenge(idx) {
+  const ch = DETECTIVE_CHALLENGES[idx];
+  currentDetectiveIdx = idx;
+  renderDetectivePicker();
+  detectivePractice.load(ch, idx < DETECTIVE_CHALLENGES.length - 1 ? 'Cas següent →' : 'Ara, les preguntes →');
 }
 
 // ==================== SUB-MODE: QUIZ QUÀNTIC ARCADE ====================
+let quizBoard = null;
 let quizState = {
   timed: true,
   timeLeft: 60,
@@ -3844,12 +4963,25 @@ let quizState = {
   answered: false
 };
 
+function updateQuizLobbyScores() {
+  const easyEl = document.getElementById('quiz-best-easy');
+  const timedEl = document.getElementById('quiz-best-score');
+  if (easyEl) {
+    easyEl.textContent = state.playedEasyQuiz ? `${state.bestEasyHits} / ${QUIZ_ROUND_SIZE} ⭐` : 'Cap partida encara';
+  }
+  if (timedEl) {
+    timedEl.textContent = state.bestQuizScore;
+  }
+}
+
 function initQuizSection() {
-  document.getElementById('quiz-best-score').textContent = state.bestQuizScore;
+  quizBoard = new PracticeBoard(document.getElementById('quiz-diagram'));
+  updateQuizLobbyScores();
 
   document.getElementById('btn-start-easy-quiz').addEventListener('click', () => startQuiz(false));
   document.getElementById('btn-start-timed-quiz').addEventListener('click', () => startQuiz(true));
   document.getElementById('btn-replay-quiz').addEventListener('click', () => startQuiz(quizState.timed));
+  document.getElementById('btn-back-quiz-lobby')?.addEventListener('click', () => stopQuizToLobby());
   document.getElementById('btn-quit-quiz').addEventListener('click', () => stopQuizToLobby());
   document.getElementById('btn-quiz-next').addEventListener('click', () => {
     sfx.playClick();
@@ -3901,8 +5033,10 @@ function startQuiz(timed) {
   document.getElementById('quiz-gameover').classList.add('hidden');
   document.getElementById('quiz-play').classList.remove('hidden');
 
+  const timerTrack = document.getElementById('quiz-timer-track');
   const timerBar = document.getElementById('quiz-timer-bar');
   if (timed) {
+    timerTrack.classList.remove('hidden');
     document.getElementById('quiz-timer').textContent = '60s';
     timerBar.style.width = '100%';
     quizState.timerId = setInterval(() => {
@@ -3914,8 +5048,8 @@ function startQuiz(timed) {
       }
     }, 1000);
   } else {
+    timerTrack.classList.add('hidden');
     document.getElementById('quiz-timer').textContent = 'Sense pressa';
-    timerBar.style.width = '100%';
   }
 
   updateQuizHUD();
@@ -3923,7 +5057,12 @@ function startQuiz(timed) {
 }
 
 function updateQuizHUD() {
-  document.getElementById('quiz-score').textContent = quizState.score;
+  const scoreWrap = document.getElementById('quiz-score-wrap');
+  if (quizState.timed) {
+    scoreWrap.innerHTML = `⭐ Punts: <strong id="quiz-score">${quizState.score}</strong>`;
+  } else {
+    scoreWrap.innerHTML = `⭐ Encerts: <strong id="quiz-score">${quizState.hits}</strong>`;
+  }
   document.getElementById('quiz-combo').textContent = `🔥 Seguides: ${quizState.combo}`;
 }
 
@@ -3935,6 +5074,18 @@ function renderQuizQuestion() {
   document.getElementById('quiz-question-text').textContent = item.q;
   document.getElementById('quiz-explain-box').classList.add('hidden');
   document.getElementById('btn-quiz-next').classList.add('hidden');
+
+  const diagEl = document.getElementById('quiz-diagram');
+  if (item.model && quizBoard) {
+    diagEl.classList.remove('hidden');
+    quizBoard.load({ model: item.model, arrows: [] });
+    quizBoard.locked = true;
+    quizBoard.render();
+    requestAnimationFrame(() => quizBoard.drawArrows());
+  } else {
+    diagEl.classList.add('hidden');
+    diagEl.innerHTML = '';
+  }
 
   const optsEl = document.getElementById('quiz-options');
   optsEl.innerHTML = item.options.map((opt, idx) => `
@@ -3981,7 +5132,9 @@ function handleQuizAnswer(chosenIdx) {
       unlockBadge('speedster');
     }
     expBox.className = 'quiz-explain ok';
-    expBox.innerHTML = `<strong>✅ Exacte! (+${gained} punts)</strong> ${item.explain}`;
+    expBox.innerHTML = quizState.timed
+      ? `<strong>✅ Exacte! (+${gained} punts)</strong> ${item.explain}`
+      : `<strong>✅ Exacte!</strong> ${item.explain}`;
   } else {
     sfx.playError();
     quizState.combo = 0;
@@ -3998,18 +5151,33 @@ function finishQuiz() {
   sfx.playLevelUp();
   launchConfetti(90);
 
-  if (quizState.score > state.bestQuizScore) {
-    state.bestQuizScore = quizState.score;
-    saveState();
-    document.getElementById('quiz-best-score').textContent = state.bestQuizScore;
-  }
-
   document.getElementById('quiz-play').classList.add('hidden');
   document.getElementById('quiz-gameover').classList.remove('hidden');
-  document.getElementById('quiz-end-title').textContent =
-    quizState.qIdx >= quizState.deck.length ? '🎉 Has completat totes les preguntes!' : '⏱️ Temps esgotat!';
-  document.getElementById('quiz-final-score').textContent = quizState.score;
-  document.getElementById('quiz-final-hits').textContent = `${quizState.hits} / ${quizState.deck.length}`;
+
+  if (quizState.timed) {
+    if (quizState.score > state.bestQuizScore) {
+      state.bestQuizScore = quizState.score;
+      saveState();
+    }
+    document.getElementById('quiz-end-icon').textContent = '🏆';
+    document.getElementById('quiz-end-title').textContent =
+      quizState.qIdx >= quizState.deck.length ? '🎉 Has completat el repte d\'experts!' : '⏱️ Temps esgotat!';
+    document.getElementById('quiz-final-summary').innerHTML =
+      `Puntuació final: <strong>${quizState.score}</strong> punts · Encerts: <strong>${quizState.hits} / ${quizState.deck.length}</strong>`;
+  } else {
+    state.playedEasyQuiz = true;
+    if (quizState.hits > state.bestEasyHits) {
+      state.bestEasyHits = quizState.hits;
+    }
+    saveState();
+    const stars = quizState.hits >= 9 ? '⭐⭐⭐' : quizState.hits >= 6 ? '⭐⭐' : '⭐';
+    document.getElementById('quiz-end-icon').textContent = stars;
+    document.getElementById('quiz-end-title').textContent = '🎉 Molt bona partida!';
+    document.getElementById('quiz-final-summary').innerHTML =
+      `Has encertat <strong>${quizState.hits} de ${quizState.deck.length}</strong> preguntes!`;
+  }
+
+  updateQuizLobbyScores();
 }
 
 function stopQuizToLobby() {
@@ -4020,9 +5188,10 @@ function stopQuizToLobby() {
   document.getElementById('quiz-lobby').classList.remove('hidden');
 }
 
-// ==================== SIMULADOR "LÒGICA DES DE ZERO" (GRIMORI) ====================
+// ==================== SIMULADOR I VISTES DEL GRIMORI ====================
 let zeroP = true;
 let zeroQ = false;
+let grimoireMode = 'kids';
 
 function initZeroSimulator() {
   const btnP = document.getElementById('zsw-p');
@@ -4041,45 +5210,68 @@ function initZeroSimulator() {
     renderZeroSimulator();
   });
 
+  document.querySelectorAll('[data-gmode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sfx.playClick();
+      grimoireMode = btn.dataset.gmode;
+      document.querySelectorAll('[data-gmode]').forEach(b => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      document.querySelectorAll('.grimoire-view').forEach(v => {
+        v.classList.toggle('active', v.id === `grimoire-${grimoireMode}`);
+      });
+      renderZeroSimulator();
+    });
+  });
+
   renderZeroSimulator();
 }
 
 function renderZeroSimulator() {
   const btnP = document.getElementById('zsw-p');
   const btnQ = document.getElementById('zsw-q');
+  const isExperts = grimoireMode === 'experts';
   btnP.className = `zero-switch-btn ${zeroP ? 'on' : 'off'}`;
-  btnP.innerHTML = `🌧️ p (Plou): <strong>${zeroP ? 'CERT (✓)' : 'FALS (✗)'}</strong>`;
+  btnP.innerHTML = zeroP
+    ? `🌧️ ${isExperts ? 'p (Plou)' : 'Plou'}: <strong>SÍ (✓)</strong>`
+    : `☀️ ${isExperts ? 'p (Plou)' : 'No plou'}: <strong>NO (✗)</strong>`;
   btnQ.className = `zero-switch-btn ${zeroQ ? 'on' : 'off'}`;
-  btnQ.innerHTML = `☂️ q (Paraigua): <strong>${zeroQ ? 'CERT (✓)' : 'FALS (✗)'}</strong>`;
+  btnQ.innerHTML = zeroQ
+    ? `☂️ ${isExperts ? 'q (Paraigua)' : 'Amb paraigua'}: <strong>SÍ (✓)</strong>`
+    : `🚫 ${isExperts ? 'q (Paraigua)' : 'Sense paraigua'}: <strong>NO (✗)</strong>`;
 
   const cards = [
     {
-      sym: '¬p',
-      name: 'Negació ("NO plou")',
+      sym: isExperts ? '¬p' : 'NO',
+      name: isExperts ? 'Negació («No plou»)' : '«No plou»',
       val: !zeroP,
-      why: !zeroP ? 'No plou! Com que p és fals, ¬p és CERT!' : 'Està plovent! Com que p és cert, ¬p és FALS.'
+      why: !zeroP ? 'Ara fa sol! Per això «No plou» és certa.' : 'Està plovent! Per això «No plou» és falsa.'
     },
     {
-      sym: 'p ∧ q',
-      name: 'Conjunció ("Plou I portes paraigua")',
+      sym: isExperts ? 'p ∧ q' : 'I',
+      name: isExperts ? 'Conjunció («Plou I portes paraigua»)' : '«Plou i portes paraigua»',
       val: zeroP && zeroQ,
-      why: zeroP && zeroQ ? 'Totes dues coses passen alhora!' : 'Falta almenys una de les dues!'
+      why: zeroP && zeroQ ? 'Totes dues coses passen alhora!' : 'La paraula I ho vol tot, i en falta almenys una.'
     },
     {
-      sym: 'p ∨ q',
-      name: 'Disjunció ("Plou O portes paraigua")',
+      sym: isExperts ? 'p ∨ q' : 'O',
+      name: isExperts ? 'Disjunció («Plou O portes paraigua»)' : '«Plou o portes paraigua»',
       val: zeroP || zeroQ,
-      why: zeroP || zeroQ ? 'Almenys una de les dues és certa!' : 'Ni plou ni portes paraigua.'
+      why: zeroP && zeroQ
+        ? 'Passen totes dues coses alhora: amb la O també és certa!'
+        : (zeroP || zeroQ ? 'Almenys una de les dues coses és veritat!' : 'Ni plou ni portes paraigua.')
     },
     {
-      sym: 'p → q',
-      name: 'Promesa ("Si plou, portes paraigua")',
+      sym: isExperts ? 'p → q' : 'SI…',
+      name: isExperts ? 'Implicació («Si plou, portes paraigua»)' : '«Si plou, portes paraigua»',
       val: !zeroP || zeroQ,
       why: zeroP && !zeroQ
-        ? 'Promesa TRENCADA! Plou i no portes paraigua!'
+        ? 'Promesa trencada! Plou i no portes paraigua!'
         : !zeroP
-          ? 'Com que NO plou, no has trencat la promesa (CERT)!'
-          : 'Plou i portes el paraigua: promesa complerta (CERT)!'
+          ? 'Com que no plou, no has trencat la promesa!'
+          : 'Plou i portes paraigua: promesa complerta!'
     }
   ];
 
@@ -4087,7 +5279,7 @@ function renderZeroSimulator() {
     <div class="zero-res-tile ${c.val ? 'z-true' : 'z-false'}">
       <div class="zr-top">
         <code>${c.sym}</code>
-        <span class="trace-badge ${c.val ? 'trace-true' : 'trace-false'}">${c.val ? '✓ CERT' : '✗ FALS'}</span>
+        <span class="trace-badge ${c.val ? 'trace-true' : 'trace-false'}">${c.val ? '✓ CERTA' : '✗ FALSA'}</span>
       </div>
       <div class="zr-name">${c.name}</div>
       <p>${c.why}</p>
@@ -4098,6 +5290,7 @@ function renderZeroSimulator() {
 // ==================== ARRENCA L'APLICACIÓ ====================
 updateHUD();
 renderHomeGrid();
+initResetProgress();
 initMissionSection();
 initLabSection();
 initArenaSection();

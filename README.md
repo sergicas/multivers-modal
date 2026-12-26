@@ -12,13 +12,13 @@ Aplicació interactiva, visual i gamificada en **català** per **aprendre lògic
    - `🌧️ p` = **Plou** *(si no plou, la targeta diu `☀️ No plou`)*
    - `☂️ q` = **Portes paraigua**
    - `🎉 r` = **Hi ha festa**
-2. **Ruta guiada des de zero (9 Missions, M0–M8)**:
-   - **M0–M2 (Base proposicional)**: Cert/Fals (`p`), connectors (`¬`, `∧`, `∨`) i la implicació (`p → q`) explicada amb *«Si plou, porto paraigua»*.
-   - **M3–M5 (Mons possibles i operadors modals)**: Escenaris alternatius connectats per fletxes, `◇` (*"pot passar en almenys un escenari"*), `□` (*"passarà segur a tots els escenaris"*) i veritat vàcua.
-   - **M6–M8 (Dualitat, Sistemes de Kripke i Aplicacions)**: Equivalències mirall (`¬◇p ↔ □¬p`), salts dobles (`□◇r`), contramodel de `□p → p` (Sistemes K vs T) i lògica epistèmica (detectius), deòntica i temporal.
-3. **Pràctica guiada** (`js/practice.js`): una frase per fer certa, una sola instrucció cada vegada, només els botons que serveixen i «Ajuda'm», que assenyala què s'ha de tocar. Els símbols surten al final, i només si es volen veure.
-4. **Traductor automàtic a català planer i desglossament pas a pas** de qualsevol fórmula modal.
-5. **Laboratori de Kripke complet** (per a experts), **5 reptes**, **preguntes** (amb paraules i sense rellotge, o amb símbols i 60 segons) i **Grimori amb simulador d'interruptors**.
+2. **Ruta guiada des de zero (10 Missions, M0–M9)**:
+   - **M0–M3 (Base proposicional)**: Cert/Fals (`p`), connectors (`¬`, `∧`), una missió pròpia per a la `O` inclusiva (`∨`) i la promesa (`p → q`) explicada amb *«Si plou, porto paraigua»*.
+   - **M4–M6 (Mons possibles i operadors modals)**: Targetes alternatives connectades per fletxes, `◇` (*"pot passar"*), `□` (*"segur"*) i veritat vàcua.
+   - **M7–M9 (Salts dobles, Sistemes de Kripke i Aplicacions)**: Combinació d'operadors (`□◇r`), la fletxa que fa la volta `↺` (`□p → p`, Sistemes K vs T) i lògica epistèmica (estar segur o tenir dubtes).
+3. **Pràctica guiada amb exploració lliure** (`js/practice.js`): una frase per fer certa, ajuda sota demanda i símbols explicats tros a tros al final. Un cop superada, el tauler queda obert per experimentar què canvia si es toquen els botons.
+4. **Traductor automàtic a català planer i desglossament pas a pas** de qualsevol fórmula modal (també dins de `□` i `◇`).
+5. **Laboratori amb constructor de frases amb paraules** (més regles T, D, B, 4, Euclidiana 5 i S5), **9 reptes de construir** (inclosos reptes oberts), **8 casos de detectiu («Té raó en Krip?»)**, **49 preguntes** (amb dibuixos visuals i marcadors separats) i **Grimori amb Guia fàcil i vista d'experts**.
 6. **Adaptada a iPhone** (`mobile/ios/MultiversModal.xcodeproj` amb `WKWebView` offline i selector `Aa` de mida de lletra).
 
 ## 🛠️ Generar i compilar

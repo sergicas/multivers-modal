@@ -1,5 +1,6 @@
 // Controlador principal de Multivers Modal
 import {
+  PROP_META,
   parseFormula,
   formatAST,
   evaluateAST,
@@ -11,12 +12,13 @@ import {
   enforceFrameProperty
 } from './logic-engine.js';
 import { MultiverseGraph } from './graph-view.js';
-import { Practice } from './practice.js';
+import { Practice, PracticeBoard, DetectivePractice, plainName } from './practice.js';
 import {
   RANKS,
   BADGES,
   MISSIONS,
   BUILDER_CHALLENGES,
+  DETECTIVE_CHALLENGES,
   EASY_QUIZ_BANK,
   QUIZ_BANK,
   QUIZ_ROUND_SIZE,
@@ -26,6 +28,20 @@ import { sfx, launchConfetti } from './sound.js';
 
 // ==================== ESTAT DEL JUGADOR (LocalStorage) ====================
 const STORAGE_KEY = 'multivers_modal_save_v1';
+
+function emptyState() {
+  return {
+    xp: 0,
+    completedMissions: [],
+    completedBuilders: [],
+    completedDetectives: [],
+    badges: [],
+    rewardedQuestions: [],
+    bestQuizScore: 0,
+    bestEasyHits: 0,
+    playedEasyQuiz: false
+  };
+}
 
 const state = loadState();
 
@@ -38,20 +54,16 @@ function loadState() {
         xp: parsed.xp || 0,
         completedMissions: parsed.completedMissions || [],
         completedBuilders: parsed.completedBuilders || [],
+        completedDetectives: parsed.completedDetectives || [],
         badges: parsed.badges || [],
         rewardedQuestions: parsed.rewardedQuestions || [],
-        bestQuizScore: parsed.bestQuizScore || 0
+        bestQuizScore: parsed.bestQuizScore || 0,
+        bestEasyHits: parsed.bestEasyHits || 0,
+        playedEasyQuiz: Boolean(parsed.playedEasyQuiz)
       };
     }
   } catch (_) {}
-  return {
-    xp: 0,
-    completedMissions: [],
-    completedBuilders: [],
-    badges: [],
-    rewardedQuestions: [],
-    bestQuizScore: 0
-  };
+  return emptyState();
 }
 
 function saveState() {
@@ -171,6 +183,7 @@ document.getElementById('btn-text-size')?.addEventListener('click', () => {
   currentTextScale = TEXT_SCALES[nextIdx];
   localStorage.setItem('mm_text_scale', currentTextScale);
   applyTextScale(currentTextScale);
+  labGraph.refreshLayout();
 });
 
 document.getElementById('btn-sound').addEventListener('click', () => {
@@ -227,6 +240,45 @@ function renderHomeGrid() {
       </div>
     `;
   }).join('');
+}
+
+function initResetProgress() {
+  const defaultRow = document.getElementById('reset-progress-default');
+  const confirmRow = document.getElementById('reset-progress-confirm');
+  const askBtn = document.getElementById('btn-reset-ask');
+  const cancelBtn = document.getElementById('btn-reset-cancel');
+  const confirmBtn = document.getElementById('btn-reset-confirm');
+  if (!askBtn || !cancelBtn || !confirmBtn) return;
+
+  askBtn.addEventListener('click', () => {
+    sfx.playClick();
+    defaultRow.classList.add('hidden');
+    confirmRow.classList.remove('hidden');
+    cancelBtn.focus();
+  });
+
+  cancelBtn.addEventListener('click', () => {
+    sfx.playClick();
+    confirmRow.classList.add('hidden');
+    defaultRow.classList.remove('hidden');
+    askBtn.focus();
+  });
+
+  confirmBtn.addEventListener('click', () => {
+    Object.assign(state, emptyState());
+    saveState();
+    sfx.playPortal(false);
+    confirmRow.classList.add('hidden');
+    defaultRow.classList.remove('hidden');
+    updateHUD();
+    renderHomeGrid();
+    loadMission(0);
+    loadBuilderChallenge(0);
+    loadDetectiveChallenge(0);
+    updateQuizLobbyScores();
+    stopQuizToLobby();
+    showToast('🌱', 'PROGRÉS REINICIAT', 'Tot a punt per començar des de zero!');
+  });
 }
 
 // ==================== SECCIÓ 2: MISSIONS ====================
@@ -336,6 +388,60 @@ function loadMission(idx) {
 // ==================== SECCIÓ 3: LABORATORI DEL MULTIVERS ====================
 let labGraph = null;
 let currentLabAST = null;
+let pbMode = 'maybe';
+let pbWhat = 'p';
+
+const PB_WHAT_MAP = {
+  p: { expr: 'p', atom: true },
+  notp: { expr: '¬p', atom: true },
+  q: { expr: 'q', atom: true },
+  r: { expr: 'r', atom: true },
+  pandr: { expr: 'p ∧ r', atom: false },
+  porr: { expr: 'p ∨ r', atom: false },
+  pimpq: { expr: 'p → q', atom: false }
+};
+
+function buildPhraseFormula(mode, whatKey) {
+  const { expr, atom } = PB_WHAT_MAP[whatKey] || PB_WHAT_MAP.p;
+  const wrap = (op) => atom ? `${op}${expr}` : `${op}(${expr})`;
+  if (mode === 'here') return expr;
+  if (mode === 'dia') return wrap('◇');
+  if (mode === 'box') return wrap('□');
+  if (mode === 'imp') return wrap('¬◇');
+  if (mode === 'maybe') return `${wrap('◇')} ∧ ${wrap('¬□')}`;
+  if (mode === 'surecan') return wrap('□◇');
+  return expr;
+}
+
+function syncPhraseBuilderButtons(formulaStr) {
+  const clean = formulaStr.trim().replace(/\s+/g, ' ');
+  let matchedMode = null;
+  let matchedWhat = null;
+  for (const m of ['here', 'dia', 'box', 'maybe', 'imp', 'surecan']) {
+    for (const w of Object.keys(PB_WHAT_MAP)) {
+      if (buildPhraseFormula(m, w) === clean) {
+        matchedMode = m;
+        matchedWhat = w;
+        break;
+      }
+    }
+    if (matchedMode) break;
+  }
+  if (matchedMode) {
+    pbMode = matchedMode;
+    pbWhat = matchedWhat;
+  }
+  document.querySelectorAll('[data-pb-mode]').forEach(btn => {
+    const on = btn.dataset.pbMode === matchedMode;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+  document.querySelectorAll('[data-pb-what]').forEach(btn => {
+    const on = btn.dataset.pbWhat === matchedWhat;
+    btn.classList.toggle('active', on);
+    btn.setAttribute('aria-pressed', String(on));
+  });
+}
 
 function initLabSection() {
   const container = document.getElementById('lab-graph-container');
@@ -372,16 +478,18 @@ function initLabSection() {
   document.querySelectorAll('[data-ltool]').forEach(btn => {
     btn.addEventListener('click', () => {
       sfx.playClick();
-      document.querySelectorAll('[data-ltool]').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      document.querySelectorAll('[data-ltool]').forEach(b => {
+        b.classList.toggle('active', b === btn);
+        b.setAttribute('aria-pressed', b === btn);
+      });
       labGraph.setTool(btn.dataset.ltool);
     });
   });
 
-  // Afegir nou món
+  // Afegir nova targeta
   document.getElementById('btn-lab-add-world').addEventListener('click', () => {
     if (labGraph.model.worlds.length >= 8) {
-      showToast('🚪', 'LÍMIT D\'ESCENARIS', 'Màxim 8 escenaris alhora al visor!');
+      showToast('🚪', 'LÍMIT DE TARGETES', 'Màxim 8 targetes alhora al visor!');
       return;
     }
     const existingNums = labGraph.model.worlds.map(w => parseInt(w.id.replace(/\D/g, ''), 10) || 0);
@@ -391,19 +499,40 @@ function initLabSection() {
 
     const newWorld = {
       id: `w${nextNum}`,
-      name: `🚪 Escenari ${nextNum} (w${sub})`,
+      name: `🚪 Targeta ${nextNum} (w${sub})`,
       ...labGraph.findFreeSpot(),
       skin: (nextNum - 1) % 5,
       props: { p: nextNum % 2 === 0, q: false, r: false }
     };
     labGraph.model.worlds.push(newWorld);
     labGraph.selectedWorldId = newWorld.id;
+    labGraph.refreshLayout();
     sfx.playPortal(true);
     refreshLabEvaluation();
   });
 
-  // Entrada de fórmula i teclat modal
+  // Constructor de frases amb paraules
   const formulaInput = document.getElementById('lab-formula-input');
+
+  document.querySelectorAll('[data-pb-mode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sfx.playClick();
+      pbMode = btn.dataset.pbMode;
+      formulaInput.value = buildPhraseFormula(pbMode, pbWhat);
+      refreshLabEvaluation(true);
+    });
+  });
+
+  document.querySelectorAll('[data-pb-what]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sfx.playClick();
+      pbWhat = btn.dataset.pbWhat;
+      formulaInput.value = buildPhraseFormula(pbMode, pbWhat);
+      refreshLabEvaluation(true);
+    });
+  });
+
+  // Entrada de fórmula i teclat modal
   formulaInput.addEventListener('input', () => refreshLabEvaluation());
 
   document.querySelectorAll('#lab-keypad .sym-btn').forEach(btn => {
@@ -436,6 +565,8 @@ function initLabSection() {
     refreshLabEvaluation(true);
   });
 
+  document.getElementById('lab-cards-body').addEventListener('click', onLabCardsClick);
+
   // Carrega el primer preset inicial
   labGraph.setModel(LAB_PRESETS[0].model);
   refreshLabEvaluation();
@@ -444,6 +575,7 @@ function initLabSection() {
 function refreshLabEvaluation(animateRay = false) {
   const inputStr = document.getElementById('lab-formula-input').value;
   const errEl = document.getElementById('lab-formula-error');
+  syncPhraseBuilderButtons(inputStr);
   labGraph.clearScan(); // les fletxes ressaltades eren de la fórmula o la targeta d'abans
 
   try {
@@ -461,18 +593,18 @@ function refreshLabEvaluation(animateRay = false) {
     document.getElementById('lab-trace-title').innerHTML = trace.title;
     document.getElementById('lab-trace-body').innerHTML = trace.html;
 
-    // Desglossament pas a pas de les subfórmules al món seleccionat
+    // Desglossament pas a pas de les subfórmules (incloent el que hi ha dins de □ i ◇!)
     const steps = breakdownSubformulas(currentLabAST, labGraph.model, wId);
     const wName = labGraph.model.worlds.find(w => w.id === wId)?.name || 'w₁';
     const stepsEl = document.getElementById('lab-subformula-steps');
     stepsEl.innerHTML = `
-      <div class="substeps-heading">🧩 Desglossament pas a pas a <strong>${wName}</strong>:</div>
+      <div class="substeps-heading">🧩 Desglossament pas a pas des de <strong>${wName}</strong>:</div>
       <div class="substeps-row">
         ${steps.map((st, idx) => `
-          <div class="substep-chip ${st.value ? 'st-true' : 'st-false'}">
+          <div class="substep-chip ${st.mixed ? 'st-mixed' : st.value ? 'st-true' : 'st-false'}">
             <span class="st-num">${idx + 1}.</span>
             <code>${st.formula}</code>
-            <strong>${st.value ? '✓ CERT' : '✗ FALS'}</strong>
+            <strong>${st.badge || (st.value ? '✓ CERT' : '✗ FALS')}</strong>
             <span class="st-why">${st.why}</span>
           </div>
         `).join('')}
@@ -492,22 +624,89 @@ function refreshLabEvaluation(animateRay = false) {
     labGraph.setTruthMap(null);
   }
 
+  renderLabCards();
   renderFramePropertiesPanel();
+}
+
+// Panell de botons: tria una targeta, canvia què hi passa i posa o treu les fletxes que en surten
+function renderLabCards() {
+  const body = document.getElementById('lab-cards-body');
+  const focusedKey = body.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+  const { worlds, edges } = labGraph.model;
+  const card = worlds.find(w => w.id === labGraph.selectedWorldId) || worlds[0];
+  const button = (key, pressed, html) =>
+    `<button type="button" class="tool-btn lab-card-btn" data-key="${key}" aria-pressed="${pressed}">${html}</button>`;
+  const row = (id, title, html) => `
+    <div class="lab-cards-row" role="group" aria-labelledby="${id}">
+      <span class="lab-cards-label" id="${id}">${title}</span>
+      <div class="lab-cards-btns">${html}</div>
+    </div>`;
+
+  body.innerHTML =
+    row('lab-cards-pick', '1. Tria una targeta:', worlds.map(w => {
+      const truth = labGraph.truthMap?.[w.id];
+      const mark = truth === undefined ? '' : ` <span aria-hidden="true">${truth ? '✓' : '✗'}</span><span class="sr-only">, la fórmula hi és ${truth ? 'certa' : 'falsa'}</span>`;
+      return button(`card:${w.id}`, w.id === card.id, w.name + mark);
+    }).join('')) +
+    row('lab-cards-props', `2. Què passa a «${plainName(card)}»?`, Object.keys(PROP_META).map(prop => {
+      const { emoji, label } = PROP_META[prop];
+      return button(`prop:${prop}`, card.props[prop], `${emoji} ${label} (${prop}): <strong>${card.props[prop] ? 'SÍ' : 'NO'}</strong>`);
+    }).join('')) +
+    row('lab-cards-arrows', '3. Fletxes que en surten, cap a:', worlds.map(w => {
+      const on = edges.some(e => e.from === card.id && e.to === w.id);
+      return button(`arrow:${w.id}`, on, `<span aria-hidden="true">${on ? '✅' : '➕'}</span> ${w.id === card.id ? 'La mateixa targeta' : plainName(w)}`);
+    }).join('')) +
+    `<button type="button" class="tool-btn lab-card-delete" data-key="delete" ${worlds.length > 1 ? '' : 'disabled'}>🗑️ Esborra «${plainName(card)}»</button>`;
+
+  // En refer els botons es perdria el focus del teclat
+  if (focusedKey) {
+    const keep = [...body.querySelectorAll('[data-key]')].find(b => b.dataset.key === focusedKey && b.dataset.key !== 'delete');
+    (keep || body.querySelector(`[data-key="card:${card.id}"]`)).focus();
+  }
+}
+
+function onLabCardsClick(ev) {
+  const btn = ev.target.closest('[data-key]');
+  if (!btn) return;
+  const [action, id] = btn.dataset.key.split(':');
+  const card = labGraph.model.worlds.find(w => w.id === labGraph.selectedWorldId);
+  let done;
+  if (action === 'card') {
+    sfx.playClick();
+    labGraph.selectedWorldId = id;
+    refreshLabEvaluation();
+    labGraph.showSelected();
+    done = `Has triat ${plainName(labGraph.model.worlds.find(w => w.id === id))}.`;
+  } else if (action === 'prop') {
+    labGraph.toggleProp(card, id);
+    done = `${PROP_META[id].label}: ${card.props[id] ? 'sí' : 'no'}.`;
+  } else if (action === 'arrow') {
+    labGraph.togglePortal(card.id, id);
+    done = labGraph.model.edges.some(e => e.from === card.id && e.to === id) ? 'Fletxa posada.' : 'Fletxa treta.';
+  } else {
+    labGraph.removeWorld(card.id);
+    done = `${plainName(card)}: targeta esborrada.`;
+  }
+  const now = labGraph.model.worlds.find(w => w.id === labGraph.selectedWorldId);
+  const truth = labGraph.truthMap?.[now.id];
+  document.getElementById('lab-cards-status').textContent =
+    done + (truth === undefined ? '' : ` A ${plainName(now)}, la fórmula és ${truth ? 'certa' : 'falsa'}.`);
 }
 
 function renderFramePropertiesPanel() {
   const props = checkFrameProperties(labGraph.model);
   const rows = [
-    { key: 'reflexive', name: 'Reflexiva (T)', desc: 'Cada escenari té bucle cap a si mateix', ok: props.reflexive },
-    { key: 'serial', name: 'Serial (D)', desc: 'De cada escenari surt ≥ 1 camí possible', ok: props.serial },
-    { key: 'symmetric', name: 'Simètrica (B)', desc: 'Tots els camins són d\'anada i tornada', ok: props.symmetric },
-    { key: 'transitive', name: 'Transitiva (4)', desc: 'Dreceres directes a→b→c ⇒ a→c', ok: props.transitive },
+    { key: 'reflexive', name: 'Reflexiva (T)', desc: 'Cada targeta té fletxa ↺ cap a si mateixa', ok: props.reflexive },
+    { key: 'serial', name: 'Serial (D)', desc: 'De cada targeta surt com a mínim 1 fletxa', ok: props.serial },
+    { key: 'symmetric', name: 'Simètrica (B)', desc: 'Totes les fletxes són d\'anada i tornada', ok: props.symmetric },
+    { key: 'transitive', name: 'Transitiva (4)', desc: 'Si vas d\'A a B i de B a C, hi ha drecera d\'A a C', ok: props.transitive },
+    { key: 'euclidean', name: 'Euclidiana (5)', desc: 'Si d\'una targeta vas a dues, es connecten entre si', ok: props.euclidean },
     { key: 's5', name: 'Equivalència (S5)', desc: 'Reflexiva, simètrica i transitiva alhora', ok: props.reflexive && props.symmetric && props.transitive }
   ];
 
   const container = document.getElementById('lab-frame-props');
   container.innerHTML = rows.map(r => `
-    <div class="frame-prop-item ${r.ok ? 'is-ok' : ''}">
+    <div class="frame-prop-item ${r.ok ? 'is-ok' : ''}" data-prop="${r.key}" tabindex="-1">
       <div>
         <div class="fp-title">${r.ok ? '✅' : '⚪'} ${r.name}</div>
         <div class="fp-desc">${r.desc}</div>
@@ -521,9 +720,10 @@ function renderFramePropertiesPanel() {
       const added = enforceFrameProperty(labGraph.model, btn.dataset.enforce);
       sfx.playPortal(true);
       if (added > 0) {
-        showToast('🌀', 'LLEI DE PORTALS APLICADA', `S'han obert ${added} nous portals automàticament!`);
+        showToast('➡️', 'REGLA APLICADA', `S'han afegit ${added} fletxes noves automàticament!`);
       }
       refreshLabEvaluation(true);
+      container.querySelector(`[data-prop="${btn.dataset.enforce}"]`).focus(); // el botó ja no hi és
     });
   });
 
@@ -531,20 +731,33 @@ function renderFramePropertiesPanel() {
   chips.innerHTML = props.systems.map(s => `<span class="sys-chip">${s}</span>`).join('');
 }
 
-// ==================== SECCIÓ 4: ARENA DE REPTES (CONSTRUCTOR + QUIZ) ====================
+// ==================== SECCIÓ 4: ARENA DE REPTES (CONSTRUCTOR + DETECTIU + QUIZ) ====================
 let builderPractice = null;
 let currentBuilderIdx = 0;
+let detectivePractice = null;
+let currentDetectiveIdx = 0;
+
+function switchArenaMode(mode) {
+  document.querySelectorAll('#tab-arena .arena-tab-btn').forEach(btn => {
+    const active = btn.dataset.amode === mode;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
+  });
+  document.querySelectorAll('#tab-arena .arena-subpanel').forEach(p => {
+    p.classList.toggle('active', p.id === `arena-${mode}`);
+  });
+  requestAnimationFrame(() => {
+    if (mode === 'builder') builderPractice?.board.drawArrows();
+    if (mode === 'detective') detectivePractice?.board.drawArrows();
+  });
+}
 
 function initArenaSection() {
   // Commutador de mode intern d'Arena
-  document.querySelectorAll('.arena-tab-btn').forEach(btn => {
+  document.querySelectorAll('#tab-arena .arena-tab-btn').forEach(btn => {
     btn.addEventListener('click', () => {
       sfx.playClick();
-      document.querySelectorAll('.arena-tab-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      document.querySelectorAll('.arena-subpanel').forEach(p => {
-        p.classList.toggle('active', p.id === `arena-${btn.dataset.amode}`);
-      });
+      switchArenaMode(btn.dataset.amode);
     });
   });
 
@@ -557,7 +770,7 @@ function initArenaSection() {
         state.completedBuilders.push(ch.id);
         saveState();
         awardXP(ch.xp);
-        if (state.completedBuilders.length >= 3) unlockBadge('architect');
+        if (state.completedBuilders.length >= 4) unlockBadge('architect');
       }
       renderBuilderPicker();
     },
@@ -566,13 +779,38 @@ function initArenaSection() {
         loadBuilderChallenge(currentBuilderIdx + 1);
         window.scrollTo(0, 0);
       } else {
-        document.querySelector('[data-amode="quiz"]').click();
+        switchArenaMode('detective');
+        window.scrollTo(0, 0);
+      }
+    }
+  });
+
+  // 2) Reptes de detectiu («Té raó en Krip?»)
+  detectivePractice = new DetectivePractice(document.getElementById('detective-practice'), {
+    onWin: (ch) => {
+      sfx.playSuccess();
+      launchConfetti(80);
+      if (!state.completedDetectives.includes(ch.id)) {
+        state.completedDetectives.push(ch.id);
+        saveState();
+        awardXP(ch.xp);
+        if (state.completedDetectives.length >= 4) unlockBadge('detective_eye');
+      }
+      renderDetectivePicker();
+    },
+    onNext: () => {
+      if (currentDetectiveIdx < DETECTIVE_CHALLENGES.length - 1) {
+        loadDetectiveChallenge(currentDetectiveIdx + 1);
+        window.scrollTo(0, 0);
+      } else {
+        switchArenaMode('quiz');
         window.scrollTo(0, 0);
       }
     }
   });
 
   loadBuilderChallenge(0);
+  loadDetectiveChallenge(0);
   initQuizSection();
 }
 
@@ -602,10 +840,40 @@ function loadBuilderChallenge(idx) {
   const ch = BUILDER_CHALLENGES[idx];
   currentBuilderIdx = idx;
   renderBuilderPicker();
-  builderPractice.load(ch, idx < BUILDER_CHALLENGES.length - 1 ? 'Repte següent →' : 'Ara, les preguntes →');
+  builderPractice.load(ch, idx < BUILDER_CHALLENGES.length - 1 ? 'Repte següent →' : 'Ara, fes de detectiu →');
+}
+
+function renderDetectivePicker() {
+  const bar = document.getElementById('detective-level-bar');
+  bar.innerHTML = DETECTIVE_CHALLENGES.map((c, idx) => {
+    const done = state.completedDetectives.includes(c.id);
+    return `
+      <button class="step-pill ${idx === currentDetectiveIdx ? 'active' : ''} ${done ? 'done' : ''}" data-didx="${idx}">
+        <span>${done ? '✅' : '🕵️'}</span>
+        <span>${idx + 1}. ${c.title}</span>
+      </button>
+    `;
+  }).join('');
+
+  bar.querySelectorAll('[data-didx]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sfx.playClick();
+      loadDetectiveChallenge(Number(btn.dataset.didx));
+    });
+  });
+
+  scrollToActivePill(bar);
+}
+
+function loadDetectiveChallenge(idx) {
+  const ch = DETECTIVE_CHALLENGES[idx];
+  currentDetectiveIdx = idx;
+  renderDetectivePicker();
+  detectivePractice.load(ch, idx < DETECTIVE_CHALLENGES.length - 1 ? 'Cas següent →' : 'Ara, les preguntes →');
 }
 
 // ==================== SUB-MODE: QUIZ QUÀNTIC ARCADE ====================
+let quizBoard = null;
 let quizState = {
   timed: true,
   timeLeft: 60,
@@ -618,12 +886,25 @@ let quizState = {
   answered: false
 };
 
+function updateQuizLobbyScores() {
+  const easyEl = document.getElementById('quiz-best-easy');
+  const timedEl = document.getElementById('quiz-best-score');
+  if (easyEl) {
+    easyEl.textContent = state.playedEasyQuiz ? `${state.bestEasyHits} / ${QUIZ_ROUND_SIZE} ⭐` : 'Cap partida encara';
+  }
+  if (timedEl) {
+    timedEl.textContent = state.bestQuizScore;
+  }
+}
+
 function initQuizSection() {
-  document.getElementById('quiz-best-score').textContent = state.bestQuizScore;
+  quizBoard = new PracticeBoard(document.getElementById('quiz-diagram'));
+  updateQuizLobbyScores();
 
   document.getElementById('btn-start-easy-quiz').addEventListener('click', () => startQuiz(false));
   document.getElementById('btn-start-timed-quiz').addEventListener('click', () => startQuiz(true));
   document.getElementById('btn-replay-quiz').addEventListener('click', () => startQuiz(quizState.timed));
+  document.getElementById('btn-back-quiz-lobby')?.addEventListener('click', () => stopQuizToLobby());
   document.getElementById('btn-quit-quiz').addEventListener('click', () => stopQuizToLobby());
   document.getElementById('btn-quiz-next').addEventListener('click', () => {
     sfx.playClick();
@@ -675,8 +956,10 @@ function startQuiz(timed) {
   document.getElementById('quiz-gameover').classList.add('hidden');
   document.getElementById('quiz-play').classList.remove('hidden');
 
+  const timerTrack = document.getElementById('quiz-timer-track');
   const timerBar = document.getElementById('quiz-timer-bar');
   if (timed) {
+    timerTrack.classList.remove('hidden');
     document.getElementById('quiz-timer').textContent = '60s';
     timerBar.style.width = '100%';
     quizState.timerId = setInterval(() => {
@@ -688,8 +971,8 @@ function startQuiz(timed) {
       }
     }, 1000);
   } else {
+    timerTrack.classList.add('hidden');
     document.getElementById('quiz-timer').textContent = 'Sense pressa';
-    timerBar.style.width = '100%';
   }
 
   updateQuizHUD();
@@ -697,7 +980,12 @@ function startQuiz(timed) {
 }
 
 function updateQuizHUD() {
-  document.getElementById('quiz-score').textContent = quizState.score;
+  const scoreWrap = document.getElementById('quiz-score-wrap');
+  if (quizState.timed) {
+    scoreWrap.innerHTML = `⭐ Punts: <strong id="quiz-score">${quizState.score}</strong>`;
+  } else {
+    scoreWrap.innerHTML = `⭐ Encerts: <strong id="quiz-score">${quizState.hits}</strong>`;
+  }
   document.getElementById('quiz-combo').textContent = `🔥 Seguides: ${quizState.combo}`;
 }
 
@@ -709,6 +997,18 @@ function renderQuizQuestion() {
   document.getElementById('quiz-question-text').textContent = item.q;
   document.getElementById('quiz-explain-box').classList.add('hidden');
   document.getElementById('btn-quiz-next').classList.add('hidden');
+
+  const diagEl = document.getElementById('quiz-diagram');
+  if (item.model && quizBoard) {
+    diagEl.classList.remove('hidden');
+    quizBoard.load({ model: item.model, arrows: [] });
+    quizBoard.locked = true;
+    quizBoard.render();
+    requestAnimationFrame(() => quizBoard.drawArrows());
+  } else {
+    diagEl.classList.add('hidden');
+    diagEl.innerHTML = '';
+  }
 
   const optsEl = document.getElementById('quiz-options');
   optsEl.innerHTML = item.options.map((opt, idx) => `
@@ -755,7 +1055,9 @@ function handleQuizAnswer(chosenIdx) {
       unlockBadge('speedster');
     }
     expBox.className = 'quiz-explain ok';
-    expBox.innerHTML = `<strong>✅ Exacte! (+${gained} punts)</strong> ${item.explain}`;
+    expBox.innerHTML = quizState.timed
+      ? `<strong>✅ Exacte! (+${gained} punts)</strong> ${item.explain}`
+      : `<strong>✅ Exacte!</strong> ${item.explain}`;
   } else {
     sfx.playError();
     quizState.combo = 0;
@@ -772,18 +1074,33 @@ function finishQuiz() {
   sfx.playLevelUp();
   launchConfetti(90);
 
-  if (quizState.score > state.bestQuizScore) {
-    state.bestQuizScore = quizState.score;
-    saveState();
-    document.getElementById('quiz-best-score').textContent = state.bestQuizScore;
-  }
-
   document.getElementById('quiz-play').classList.add('hidden');
   document.getElementById('quiz-gameover').classList.remove('hidden');
-  document.getElementById('quiz-end-title').textContent =
-    quizState.qIdx >= quizState.deck.length ? '🎉 Has completat totes les preguntes!' : '⏱️ Temps esgotat!';
-  document.getElementById('quiz-final-score').textContent = quizState.score;
-  document.getElementById('quiz-final-hits').textContent = `${quizState.hits} / ${quizState.deck.length}`;
+
+  if (quizState.timed) {
+    if (quizState.score > state.bestQuizScore) {
+      state.bestQuizScore = quizState.score;
+      saveState();
+    }
+    document.getElementById('quiz-end-icon').textContent = '🏆';
+    document.getElementById('quiz-end-title').textContent =
+      quizState.qIdx >= quizState.deck.length ? '🎉 Has completat el repte d\'experts!' : '⏱️ Temps esgotat!';
+    document.getElementById('quiz-final-summary').innerHTML =
+      `Puntuació final: <strong>${quizState.score}</strong> punts · Encerts: <strong>${quizState.hits} / ${quizState.deck.length}</strong>`;
+  } else {
+    state.playedEasyQuiz = true;
+    if (quizState.hits > state.bestEasyHits) {
+      state.bestEasyHits = quizState.hits;
+    }
+    saveState();
+    const stars = quizState.hits >= 9 ? '⭐⭐⭐' : quizState.hits >= 6 ? '⭐⭐' : '⭐';
+    document.getElementById('quiz-end-icon').textContent = stars;
+    document.getElementById('quiz-end-title').textContent = '🎉 Molt bona partida!';
+    document.getElementById('quiz-final-summary').innerHTML =
+      `Has encertat <strong>${quizState.hits} de ${quizState.deck.length}</strong> preguntes!`;
+  }
+
+  updateQuizLobbyScores();
 }
 
 function stopQuizToLobby() {
@@ -794,9 +1111,10 @@ function stopQuizToLobby() {
   document.getElementById('quiz-lobby').classList.remove('hidden');
 }
 
-// ==================== SIMULADOR "LÒGICA DES DE ZERO" (GRIMORI) ====================
+// ==================== SIMULADOR I VISTES DEL GRIMORI ====================
 let zeroP = true;
 let zeroQ = false;
+let grimoireMode = 'kids';
 
 function initZeroSimulator() {
   const btnP = document.getElementById('zsw-p');
@@ -815,45 +1133,68 @@ function initZeroSimulator() {
     renderZeroSimulator();
   });
 
+  document.querySelectorAll('[data-gmode]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sfx.playClick();
+      grimoireMode = btn.dataset.gmode;
+      document.querySelectorAll('[data-gmode]').forEach(b => {
+        const active = b === btn;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+      document.querySelectorAll('.grimoire-view').forEach(v => {
+        v.classList.toggle('active', v.id === `grimoire-${grimoireMode}`);
+      });
+      renderZeroSimulator();
+    });
+  });
+
   renderZeroSimulator();
 }
 
 function renderZeroSimulator() {
   const btnP = document.getElementById('zsw-p');
   const btnQ = document.getElementById('zsw-q');
+  const isExperts = grimoireMode === 'experts';
   btnP.className = `zero-switch-btn ${zeroP ? 'on' : 'off'}`;
-  btnP.innerHTML = `🌧️ p (Plou): <strong>${zeroP ? 'CERT (✓)' : 'FALS (✗)'}</strong>`;
+  btnP.innerHTML = zeroP
+    ? `🌧️ ${isExperts ? 'p (Plou)' : 'Plou'}: <strong>SÍ (✓)</strong>`
+    : `☀️ ${isExperts ? 'p (Plou)' : 'No plou'}: <strong>NO (✗)</strong>`;
   btnQ.className = `zero-switch-btn ${zeroQ ? 'on' : 'off'}`;
-  btnQ.innerHTML = `☂️ q (Paraigua): <strong>${zeroQ ? 'CERT (✓)' : 'FALS (✗)'}</strong>`;
+  btnQ.innerHTML = zeroQ
+    ? `☂️ ${isExperts ? 'q (Paraigua)' : 'Amb paraigua'}: <strong>SÍ (✓)</strong>`
+    : `🚫 ${isExperts ? 'q (Paraigua)' : 'Sense paraigua'}: <strong>NO (✗)</strong>`;
 
   const cards = [
     {
-      sym: '¬p',
-      name: 'Negació ("NO plou")',
+      sym: isExperts ? '¬p' : 'NO',
+      name: isExperts ? 'Negació («No plou»)' : '«No plou»',
       val: !zeroP,
-      why: !zeroP ? 'No plou! Com que p és fals, ¬p és CERT!' : 'Està plovent! Com que p és cert, ¬p és FALS.'
+      why: !zeroP ? 'Ara fa sol! Per això «No plou» és certa.' : 'Està plovent! Per això «No plou» és falsa.'
     },
     {
-      sym: 'p ∧ q',
-      name: 'Conjunció ("Plou I portes paraigua")',
+      sym: isExperts ? 'p ∧ q' : 'I',
+      name: isExperts ? 'Conjunció («Plou I portes paraigua»)' : '«Plou i portes paraigua»',
       val: zeroP && zeroQ,
-      why: zeroP && zeroQ ? 'Totes dues coses passen alhora!' : 'Falta almenys una de les dues!'
+      why: zeroP && zeroQ ? 'Totes dues coses passen alhora!' : 'La paraula I ho vol tot, i en falta almenys una.'
     },
     {
-      sym: 'p ∨ q',
-      name: 'Disjunció ("Plou O portes paraigua")',
+      sym: isExperts ? 'p ∨ q' : 'O',
+      name: isExperts ? 'Disjunció («Plou O portes paraigua»)' : '«Plou o portes paraigua»',
       val: zeroP || zeroQ,
-      why: zeroP || zeroQ ? 'Almenys una de les dues és certa!' : 'Ni plou ni portes paraigua.'
+      why: zeroP && zeroQ
+        ? 'Passen totes dues coses alhora: amb la O també és certa!'
+        : (zeroP || zeroQ ? 'Almenys una de les dues coses és veritat!' : 'Ni plou ni portes paraigua.')
     },
     {
-      sym: 'p → q',
-      name: 'Promesa ("Si plou, portes paraigua")',
+      sym: isExperts ? 'p → q' : 'SI…',
+      name: isExperts ? 'Implicació («Si plou, portes paraigua»)' : '«Si plou, portes paraigua»',
       val: !zeroP || zeroQ,
       why: zeroP && !zeroQ
-        ? 'Promesa TRENCADA! Plou i no portes paraigua!'
+        ? 'Promesa trencada! Plou i no portes paraigua!'
         : !zeroP
-          ? 'Com que NO plou, no has trencat la promesa (CERT)!'
-          : 'Plou i portes el paraigua: promesa complerta (CERT)!'
+          ? 'Com que no plou, no has trencat la promesa!'
+          : 'Plou i portes paraigua: promesa complerta!'
     }
   ];
 
@@ -861,7 +1202,7 @@ function renderZeroSimulator() {
     <div class="zero-res-tile ${c.val ? 'z-true' : 'z-false'}">
       <div class="zr-top">
         <code>${c.sym}</code>
-        <span class="trace-badge ${c.val ? 'trace-true' : 'trace-false'}">${c.val ? '✓ CERT' : '✗ FALS'}</span>
+        <span class="trace-badge ${c.val ? 'trace-true' : 'trace-false'}">${c.val ? '✓ CERTA' : '✗ FALSA'}</span>
       </div>
       <div class="zr-name">${c.name}</div>
       <p>${c.why}</p>
@@ -872,6 +1213,7 @@ function renderZeroSimulator() {
 // ==================== ARRENCA L'APLICACIÓ ====================
 updateHUD();
 renderHomeGrid();
+initResetProgress();
 initMissionSection();
 initLabSection();
 initArenaSection();

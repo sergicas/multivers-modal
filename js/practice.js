@@ -1,5 +1,4 @@
-// Pràctica guiada de missions i reptes: una frase per fer certa, una sola instrucció cada vegada
-// i un dibuix on només es pot tocar el que serveix.
+// Pràctica guiada de missions, reptes de construir i reptes de detectiu («Té raó en Krip?»).
 import { parseFormula, evaluateAST } from './logic-engine.js';
 import { sfx, reducedMotion } from './sound.js';
 
@@ -17,7 +16,9 @@ const SIGNS = {
   r: 'hi ha festa',
   '¬': 'no',
   '∧': 'i',
+  '∨': 'o (una, l\'altra o totes dues)',
   '→': 'si…, aleshores…',
+  '↔': 'si i només si',
   '◇': 'pot passar que',
   '□': 'segur que'
 };
@@ -27,16 +28,36 @@ const GHOST_COLOR = '#94a3b8';
 let boardCount = 0;
 
 // Nom d'una targeta sense la icona del davant
-const plainName = (world) => world.name.replace(/^\S+\s/, '');
+export const plainName = (world) => world.name.replace(/^\S+\s/, '');
+
+// La fórmula sencera, què vol dir cada tros i què vol dir cada signe que hi surt (i cap més)
+export function renderTaskSymbolsHtml(task) {
+  const { formula, pieces, symbolsNote } = task;
+  const text = task.phrase || task.claim || '';
+  const means = { ...SIGNS, ...task.means };
+  if (text.includes('però')) means['∧'] = 'i» o «però';
+  const signs = Object.keys(means).filter(sign => formula.includes(sign));
+  const list = (rows) => rows.map(([code, desc]) => `<li><code>${code}</code><span>${desc}</span></li>`).join('');
+  return `
+    <p class="pr-formula"><code>${formula}</code></p>
+    ${pieces ? `<p>Tros a tros:</p><ul class="pr-pieces">${list(pieces)}</ul>` : ''}
+    ${symbolsNote ? `<p>${symbolsNote}</p>` : ''}
+    <p>Aquí, cada signe vol dir:</p>
+    <ul class="pr-pieces pr-signs">${list(signs.map(sign => [sign, `«${means[sign]}»`]))}</ul>`;
+}
 
 // ==================== EL DIBUIX: TARGETES I FLETXES ====================
-class PracticeBoard {
-  constructor(container, onChange) {
+export class PracticeBoard {
+  constructor(container, onChange = () => {}) {
     this.container = container;
     this.onChange = onChange;
+    this.onPickWorld = null;
     this.markerId = `pr-arrow-${++boardCount}`;
     this.locked = false;
     this.points = [];
+    this.pickableWorlds = [];
+    this.pickedWorld = null;
+    this.wrongWorlds = [];
     this.container.addEventListener('click', (ev) => this.handleClick(ev));
     if (typeof ResizeObserver !== 'undefined') {
       new ResizeObserver(() => this.drawArrows()).observe(this.container);
@@ -48,28 +69,38 @@ class PracticeBoard {
     this.model = JSON.parse(JSON.stringify(task.model));
     this.locked = false;
     this.points = [];
+    this.pickableWorlds = [];
+    this.pickedWorld = null;
+    this.wrongWorlds = [];
   }
 
   handleClick(ev) {
     const btn = ev.target.closest('button');
-    if (!btn || this.locked) return;
+    if (!btn) return;
+    if (btn.dataset.pick) {
+      this.onPickWorld?.(btn.dataset.pick);
+      return;
+    }
+    if (this.locked) return;
     if (btn.dataset.prop) {
       const { props } = this.model.worlds.find(w => w.id === btn.dataset.world);
       props[btn.dataset.prop] = !props[btn.dataset.prop];
       sfx.playToggle(props[btn.dataset.prop]);
-    } else {
+    } else if (btn.dataset.from && btn.dataset.to) {
       const { from, to } = btn.dataset;
       const idx = this.model.edges.findIndex(e => e.from === from && e.to === to);
       if (idx >= 0) this.model.edges.splice(idx, 1);
       else this.model.edges.push({ from, to });
       sfx.playPortal(idx < 0);
+    } else {
+      return;
     }
     this.onChange(this.model);
   }
 
   // Totes les fletxes que es dibuixen: les que hi són i, puntejades, les que es poden posar
   arrows() {
-    const editable = this.task.arrows || [];
+    const editable = this.task?.arrows || [];
     const same = (e, [from, to]) => e.from === from && e.to === to;
     return [
       ...this.model.edges.map(e => ({ ...e, on: true, editable: editable.some(pair => same(e, pair)) })),
@@ -78,10 +109,16 @@ class PracticeBoard {
     ];
   }
 
+  // Hi ha alguna fletxa que faci la volta per la dreta?
+  hasSideArrow() {
+    const rowOf = (id) => this.model.worlds.find(w => w.id === id)?.row || 1;
+    return this.arrows().some(a => a.from === a.to || rowOf(a.to) - rowOf(a.from) > 1);
+  }
+
   // Entre dues files cal més espai si hi ha d'anar un botó de fletxa
   hasButtonAbove(row) {
     const rowOf = (id) => this.model.worlds.find(w => w.id === id).row;
-    return (this.task.arrows || []).some(([from, to]) =>
+    return (this.task?.arrows || []).some(([from, to]) =>
       from === to ? rowOf(from) === row - 1 : rowOf(from) === row - 1 && rowOf(to) === row);
   }
 
@@ -95,16 +132,27 @@ class PracticeBoard {
   }
 
   cardHtml(world, is) {
-    const props = Object.keys(world.props).filter(prop =>
+    const props = Object.keys(world.props || {}).filter(prop =>
       world.edit?.includes(prop) || (!world.text && (!world.show || world.show.includes(prop))));
-    const note = this.task.cardNote?.(world, is);
+    const note = this.task?.cardNote?.(world, is);
+    const canPick = this.pickableWorlds.includes(world.id);
+    const isPicked = this.pickedWorld === world.id;
+    const isWrong = this.wrongWorlds.includes(world.id);
+    const pickHtml = isPicked
+      ? `<div class="pr-card-note is-ok">✓ Aquesta ho demostra!</div>`
+      : canPick
+        ? `<button type="button" class="pr-row pr-toggle pr-pick-btn ${isWrong ? 'is-wrong-pick' : ''}"
+            data-pick="${world.id}" aria-label="Tria ${plainName(world)} com a prova">${isWrong ? '✗ Mira\'n una altra' : '👆 És aquesta!'}</button>`
+        : '';
+
     return `
-      <div class="pr-card ${world.props.p ? 'is-rainy' : ''} ${world.row > 1 ? 'is-below' : ''} ${this.hasButtonAbove(world.row) ? 'has-button-above' : ''}" data-card="${world.id}"
+      <div class="pr-card ${world.props?.p ? 'is-rainy' : ''} ${world.row > 1 ? 'is-below' : ''} ${this.hasButtonAbove(world.row) ? 'has-button-above' : ''} ${isPicked ? 'is-picked-ok' : ''}" data-card="${world.id}"
         style="grid-row:${world.row};grid-column:${world.col || '1 / -1'}">
         <div class="pr-card-name">${world.name}</div>
         ${world.text ? `<div class="pr-row">${world.text}</div>` : ''}
         ${props.map(prop => this.rowHtml(world, prop)).join('')}
         ${note ? `<div class="pr-card-note ${note.ok ? 'is-ok' : 'is-err'}">${note.ok ? '✓' : '✗'} ${note.text}</div>` : ''}
+        ${pickHtml}
       </div>`;
   }
 
@@ -130,8 +178,11 @@ class PracticeBoard {
     return `<ul class="sr-only" aria-label="Fletxes del dibuix">${items.join('')}</ul>`;
   }
 
-  render(is) {
+  render(is = () => false) {
+    if (!this.model) return;
     const focused = this.container.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
+    const singleColWithSide = this.hasSideArrow() && !this.model.worlds.some(w => w.col);
+    this.container.classList.toggle('has-side-arrow', singleColWithSide);
     this.container.innerHTML = `
       <svg class="pr-arrows" aria-hidden="true"></svg>
       ${this.model.worlds.map(w => this.cardHtml(w, is)).join('')}
@@ -155,23 +206,26 @@ class PracticeBoard {
     const a = box(arrow.from);
     const b = box(arrow.to);
     const right = a.x + a.w;
+    const roomRight = Math.max(36, this.container.clientWidth - right - 6);
 
     // Fa la volta per la dreta i torna a la mateixa targeta
     if (arrow.from === arrow.to) {
       const top = a.y + a.h * 0.25;
       const bottom = a.y + a.h * 0.75;
+      const reach = Math.min(54, roomRight);
       return {
-        path: `M ${right} ${top} C ${right + 58} ${top - 20}, ${right + 58} ${bottom + 20}, ${right + 6} ${bottom}`,
-        btn: [right + 40, a.y + a.h + 22]
+        path: `M ${right} ${top} C ${right + reach} ${top - 18}, ${right + reach} ${bottom + 18}, ${right + 6} ${bottom}`,
+        btn: [right + Math.min(36, roomRight - 10), a.y + a.h + 22]
       };
     }
     // Se salta una targeta: passa per la dreta
     if (world(arrow.to).row - world(arrow.from).row > 1) {
       const y1 = a.y + a.h / 2;
       const y2 = b.y + b.h / 2;
+      const reach = Math.min(58, roomRight);
       return {
-        path: `M ${right} ${y1} C ${right + 64} ${y1 + 30}, ${right + 64} ${y2 - 30}, ${right + 6} ${y2}`,
-        btn: [right + 48, (y1 + y2) / 2]
+        path: `M ${right} ${y1} C ${right + reach} ${y1 + 28}, ${right + reach} ${y2 - 28}, ${right + 6} ${y2}`,
+        btn: [right + Math.min(42, roomRight - 10), (y1 + y2) / 2]
       };
     }
     // Baixa a la fila següent; a la targeta del mig, les fletxes se separen una mica
@@ -185,7 +239,8 @@ class PracticeBoard {
 
   drawArrows() {
     const svg = this.container.querySelector('.pr-arrows');
-    if (!svg || !this.container.offsetWidth) return;
+    if (!svg || !this.container.offsetWidth || !this.model) return;
+    const cw = this.container.clientWidth;
     const marker = (id, color) => `
       <marker id="${id}" viewBox="0 0 12 12" refX="8" refY="6" markerWidth="5" markerHeight="5" orient="auto">
         <path d="M 1 1 L 11 6 L 1 11 z" fill="${color}"/>
@@ -195,7 +250,9 @@ class PracticeBoard {
         const { path, btn } = this.geometry(arrow);
         const node = this.container.querySelector(`[data-from="${arrow.from}"][data-to="${arrow.to}"]`);
         if (node) {
-          node.style.left = `${btn[0]}px`;
+          const half = node.offsetWidth / 2;
+          const clampedX = half > 0 ? Math.max(half + 2, Math.min(btn[0], cw - half - 2)) : btn[0];
+          node.style.left = `${clampedX}px`;
           node.style.top = `${btn[1]}px`;
         }
         return `<path d="${path}" fill="none" stroke-width="4" stroke-linecap="round" stroke="${arrow.on ? ARROW_COLOR : GHOST_COLOR}"
@@ -204,9 +261,9 @@ class PracticeBoard {
   }
 }
 
-// ==================== LA PRÀCTICA SENCERA ====================
+// ==================== LA PRÀCTICA DE CONSTRUIR (MISSIONS I REPTES) ====================
 export class Practice {
-  // onWin(task): s'ha acabat. onNext(): toca el botó de continuar.
+  // onWin(task): s'ha acabat per primer cop. onNext(): toca el botó de continuar.
   constructor(root, { onWin, onNext }) {
     this.root = root;
     this.onWin = onWin;
@@ -222,6 +279,7 @@ export class Practice {
       <div class="pr-task" aria-live="polite">
         <div class="pr-count"></div>
         <p class="pr-ask"></p>
+        <p class="pr-free-tip" hidden></p>
         <p class="pr-help" hidden></p>
         <details class="pr-symbols" hidden><summary>✏️ Com s'escriu amb símbols?</summary><div class="pr-symbols-body"></div></details>
       </div>
@@ -258,12 +316,14 @@ export class Practice {
     this.task = task;
     this.nextLabel = nextLabel;
     this.stepIdx = 0;
+    this.completed = false;
     this.board.load(task);
     this.$('.pr-sentence').textContent = `«${task.phrase}»`;
     this.act('help').hidden = false;
     this.act('next').hidden = true;
     this.act('next').textContent = nextLabel;
     this.$('.pr-task').classList.remove('is-won');
+    this.$('.pr-free-tip').hidden = true;
     this.$('.pr-symbols').hidden = true;
     this.$('.pr-symbols').open = false;
     this.refresh();
@@ -280,57 +340,63 @@ export class Practice {
     const pending = steps.findIndex(s => !s.done);
     const won = pending < 0;
     this.step = steps[pending];
-    const advanced = pending > this.stepIdx;
+    const advanced = !this.completed && pending > this.stepIdx;
+    const firstWin = won && !this.completed;
+    if (firstWin) this.completed = true;
 
     const status = this.$('.pr-status');
-    status.textContent = won ? '✓ Ja és certa!' : '✗ Encara no ho és';
+    status.textContent = won ? '✓ Ja és certa!' : (this.completed ? '✗ Ara és falsa' : '✗ Encara no ho és');
     status.classList.toggle('is-ok', won);
     this.$('.pr-help').hidden = true;
+    this.$('.pr-task').classList.toggle('is-won', won);
 
+    const tip = this.$('.pr-free-tip');
     if (won) {
       this.$('.pr-count').textContent = '🎉 Ho has aconseguit!';
       this.$('.pr-ask').textContent = this.task.win;
+      tip.textContent = '🔬 Pots tocar el dibuix per provar què passa si ho canvies, o continuar.';
+      tip.hidden = false;
+    } else if (this.completed) {
+      // Ja havia guanyat i ara està experimentant lliurement amb els botons!
+      this.$('.pr-count').textContent = '🔬 Experimentant (ja tens el ✓ desat!)';
+      this.$('.pr-ask').textContent = `Ara la frase ha deixat de ser certa: ${this.step.ask}`;
+      tip.hidden = true;
     } else {
       this.$('.pr-count').textContent = (advanced ? '✅ Molt bé! Ara, el pas ' : '👉 Pas ') + `${pending + 1} de ${steps.length}`;
       this.$('.pr-ask').textContent = this.step.ask;
+      tip.hidden = true;
       this.stepIdx = pending;
     }
 
-    this.board.points = !won && this.task.guided ? this.step.point : [];
-    this.board.locked = won;
+    this.board.points = !won && !this.completed && this.task.guided ? this.step.point : [];
+    // No bloquegem el tauler en guanyar: així el nen pot experimentar el «què passaria si…»
+    this.board.locked = false;
     this.board.render(is);
-    if (won) this.finish();
-    else if (advanced) this.reveal('.pr-task');
+
+    if (firstWin) {
+      this.finishFirstWin();
+    } else if (this.completed) {
+      this.act('help').hidden = true;
+      this.act('next').hidden = false;
+    } else if (advanced) {
+      this.reveal('.pr-task');
+    }
   }
 
   showHelp() {
+    if (!this.step) return;
     const help = this.$('.pr-help');
     help.textContent = `💡 ${this.step.help}`;
     help.hidden = false;
     this.board.points = this.step.point;
     this.board.render((formula, worldId) => this.is(formula, worldId));
-    this.reveal('.is-pointed');
+    const pointed = this.$('.is-pointed');
+    if (pointed) this.reveal('.is-pointed');
   }
 
-  // La fórmula sencera, què vol dir cada tros i què vol dir cada signe que hi surt (i cap més)
-  symbolsHtml() {
-    const { formula, pieces, symbolsNote, phrase } = this.task;
-    const means = { ...SIGNS, ...this.task.means };
-    if (phrase.includes('però')) means['∧'] = 'i» o «però';
-    const signs = Object.keys(means).filter(sign => formula.includes(sign));
-    const list = (rows) => rows.map(([code, text]) => `<li><code>${code}</code><span>${text}</span></li>`).join('');
-    return `
-      <p class="pr-formula"><code>${formula}</code></p>
-      ${pieces ? `<p>Tros a tros:</p><ul class="pr-pieces">${list(pieces)}</ul>` : ''}
-      ${symbolsNote ? `<p>${symbolsNote}</p>` : ''}
-      <p>Aquí, cada signe vol dir:</p>
-      <ul class="pr-pieces pr-signs">${list(signs.map(sign => [sign, `«${means[sign]}»`]))}</ul>`;
-  }
-
-  finish() {
-    this.$('.pr-task').classList.add('is-won');
+  finishFirstWin() {
     this.$('.pr-symbols').hidden = false;
-    this.$('.pr-symbols-body').innerHTML = this.symbolsHtml();
+    this.$('.pr-symbols-body').innerHTML = renderTaskSymbolsHtml(this.task);
     this.act('help').hidden = true;
     this.act('next').hidden = false;
     this.onWin(this.task);
@@ -338,8 +404,160 @@ export class Practice {
     this.reveal('.pr-task');
   }
 
-  // Es mou només si allò que cal mirar ha quedat fora de la vista
   reveal(selector) {
-    this.$(selector).scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+    this.$(selector)?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
+}
+
+// ==================== MODE DETECTIU: «TÉ RAÓ EN KRIP?» ====================
+export class DetectivePractice {
+  constructor(root, { onWin, onNext }) {
+    this.root = root;
+    this.onWin = onWin;
+    root.innerHTML = `
+      <div class="pr-phrase">
+        <img src="assets/img/krip-mascot.jpg" alt="" class="pr-krip" />
+        <div>
+          <span class="pr-lead">🕵️ En Krip mira aquest dibuix i afirma:</span>
+          <strong class="pr-sentence"></strong>
+          <span class="pr-status pr-detective-badge">🤔 Què en penses?</span>
+        </div>
+      </div>
+      <div class="pr-task" aria-live="polite">
+        <div class="pr-count"></div>
+        <p class="pr-ask"></p>
+        <div class="detective-verdict-row">
+          <button type="button" class="btn btn-verdict btn-verdict-yes" data-verdict="true">👍 Sí, té raó!</button>
+          <button type="button" class="btn btn-verdict btn-verdict-no" data-verdict="false">👎 No, s'equivoca!</button>
+        </div>
+        <p class="pr-help" hidden></p>
+        <details class="pr-symbols" hidden><summary>✏️ Com s'escriu amb símbols?</summary><div class="pr-symbols-body"></div></details>
+      </div>
+      <div class="pr-board"></div>
+      <div class="pr-actions">
+        <button type="button" class="btn btn-secondary btn-lg" data-act="reset" aria-label="Torna a començar">↺ Torna a provar</button>
+        <button type="button" class="btn btn-primary btn-lg" data-act="next" hidden></button>
+      </div>`;
+    this.board = new PracticeBoard(root.querySelector('.pr-board'));
+    this.board.onPickWorld = (worldId) => this.handlePickWorld(worldId);
+
+    root.querySelectorAll('[data-verdict]').forEach(btn => {
+      btn.addEventListener('click', () => this.handleVerdict(btn.dataset.verdict === 'true'));
+    });
+    root.querySelector('[data-act="reset"]').addEventListener('click', () => {
+      sfx.playClick();
+      this.load(this.task, this.nextLabel);
+    });
+    root.querySelector('[data-act="next"]').addEventListener('click', () => {
+      sfx.playClick();
+      onNext();
+    });
+  }
+
+  $(selector) {
+    return this.root.querySelector(selector);
+  }
+
+  load(task, nextLabel) {
+    this.task = task;
+    this.nextLabel = nextLabel;
+    this.phase = 'verdict'; // 'verdict' | 'proof' | 'won'
+    this.board.load(task);
+    this.board.locked = true;
+
+    this.$('.pr-sentence').textContent = `«${task.claim}»`;
+    const badge = this.$('.pr-status');
+    badge.textContent = '🤔 Té raó?';
+    badge.className = 'pr-status pr-detective-badge';
+
+    this.$('.pr-task').classList.remove('is-won');
+    this.$('.pr-count').textContent = task.proofAsk ? '👉 Pas 1 de 2 · Veredicte' : '👉 Veredicte de detectiu';
+    this.$('.pr-ask').textContent = 'Mira bé les targetes i cap on van les fletxes. Té raó en Krip?';
+    this.$('.detective-verdict-row').hidden = false;
+    this.root.querySelectorAll('[data-verdict]').forEach(b => {
+      b.disabled = false;
+      b.classList.remove('is-wrong-verdict');
+    });
+    this.$('.pr-help').hidden = true;
+    this.$('.pr-symbols').hidden = true;
+    this.$('.pr-symbols').open = false;
+    this.$('[data-act="next"]').hidden = true;
+    this.$('[data-act="next"]').textContent = nextLabel;
+
+    this.board.render();
+  }
+
+  handleVerdict(choice) {
+    if (this.phase !== 'verdict') return;
+    const help = this.$('.pr-help');
+
+    if (choice !== this.task.kripRight) {
+      sfx.playError();
+      const wrongBtn = this.$(`[data-verdict="${choice}"]`);
+      wrongBtn?.classList.add('is-wrong-verdict');
+      help.textContent = `💡 Pista: ${this.task.wrongVerdictHint}`;
+      help.hidden = false;
+      return;
+    }
+
+    sfx.playToggle(true);
+    help.hidden = true;
+    this.$('.detective-verdict-row').hidden = true;
+
+    if (this.task.proofAsk && this.task.proofRight?.length) {
+      this.phase = 'proof';
+      const badge = this.$('.pr-status');
+      badge.textContent = this.task.kripRight ? '👍 Té raó! On és la prova?' : '👎 S\'equivoca! On falla?';
+      this.$('.pr-count').textContent = '✅ Ben vist! Ara, el pas 2 de 2 · Toca la prova';
+      this.$('.pr-ask').textContent = this.task.proofAsk;
+      this.board.pickableWorlds = this.task.proofTargets || this.task.model.worlds.map(w => w.id);
+      this.board.render();
+      const firstPick = this.board.container.querySelector('[data-pick]');
+      firstPick?.focus({ preventScroll: true });
+    } else {
+      this.winCase(null);
+    }
+  }
+
+  handlePickWorld(worldId) {
+    if (this.phase !== 'proof') return;
+    const help = this.$('.pr-help');
+
+    if (!this.task.proofRight.includes(worldId)) {
+      sfx.playError();
+      if (!this.board.wrongWorlds.includes(worldId)) {
+        this.board.wrongWorlds.push(worldId);
+      }
+      help.textContent = `💡 ${this.task.wrongProofHint}`;
+      help.hidden = false;
+      this.board.render();
+      return;
+    }
+
+    help.hidden = true;
+    this.winCase(worldId);
+  }
+
+  winCase(pickedId) {
+    this.phase = 'won';
+    this.board.pickableWorlds = [];
+    this.board.pickedWorld = pickedId;
+    this.board.render();
+
+    const badge = this.$('.pr-status');
+    badge.textContent = this.task.kripRight ? '✓ En Krip tenia raó!' : '✓ L\'has enxampat: era falsa!';
+    badge.classList.add('is-ok');
+
+    this.$('.pr-task').classList.add('is-won');
+    this.$('.pr-count').textContent = '🎉 Cas resolt, detectiu!';
+    this.$('.pr-ask').textContent = this.task.win;
+    this.$('.pr-symbols').hidden = false;
+    this.$('.pr-symbols-body').innerHTML = renderTaskSymbolsHtml(this.task);
+
+    const nextBtn = this.$('[data-act="next"]');
+    nextBtn.hidden = false;
+    this.onWin(this.task);
+    nextBtn.focus({ preventScroll: true });
+    this.$('.pr-task')?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
   }
 }

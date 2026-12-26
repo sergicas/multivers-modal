@@ -957,6 +957,86 @@ code {
   margin: 16px auto;
 }
 
+/* Deixa espai a la dreta quan una targeta centrada té una fletxa lateral (↺ o salt de fila) */
+.pr-board.has-side-arrow {
+  padding-right: 48px;
+}
+
+.pr-free-tip {
+  margin-top: 6px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #15803d;
+}
+
+/* Mode Detectiu «Té raó en Krip?» */
+.pr-detective-badge {
+  background: #e0e7ff;
+  color: #3730a3;
+}
+
+.detective-verdict-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.detective-verdict-row[hidden] {
+  display: none;
+}
+
+.btn-verdict {
+  flex: 1 1 150px;
+  min-height: 48px;
+  padding: 10px 16px;
+  font-size: 1rem;
+  border-radius: 14px;
+}
+
+.btn-verdict-yes {
+  background: #dcfce7;
+  color: #14532d;
+  border: 2px solid #16a34a;
+  border-bottom-width: 4px;
+}
+
+.btn-verdict-no {
+  background: #ffe4e6;
+  color: #881337;
+  border: 2px solid #e11d48;
+  border-bottom-width: 4px;
+}
+
+.btn-verdict.is-wrong-verdict {
+  opacity: 0.55;
+  text-decoration: line-through;
+}
+
+.pr-pick-btn {
+  background: #fef9c3;
+  border-color: #ca8a04;
+  color: #422006;
+}
+
+.pr-pick-btn.is-wrong-pick {
+  background: #ffe4e6;
+  border-color: #e11d48;
+  color: #9f1239;
+}
+
+.pr-card.is-picked-ok {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.25);
+}
+
+/* Dibuix visual dins de les preguntes del Quiz */
+.quiz-board {
+  margin: 12px auto 18px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
 /* Només per a lectors de pantalla */
 .sr-only {
   position: absolute;
@@ -1066,7 +1146,8 @@ code {
 }
 
 .pr-toggle:focus-visible,
-.pr-arrow-btn:focus-visible {
+.pr-arrow-btn:focus-visible,
+.tool-btn:focus-visible {
   outline: 3px solid #0f172a;
   outline-offset: 2px;
 }
@@ -1214,7 +1295,70 @@ code {
   width: 100%;
   height: auto;
   user-select: none;
-  touch-action: none;
+  touch-action: manipulation;
+}
+
+.graph-scroll {
+  overflow-x: auto;
+}
+
+.graph-scroll:focus-visible {
+  outline: 3px solid #0f172a;
+  outline-offset: -3px;
+}
+
+/* Laboratori: el mateix que el dibuix, amb botons */
+.lab-cards {
+  margin: 14px 0;
+  padding: 14px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 15px;
+  background: #ffffff;
+}
+
+.lab-cards-title {
+  margin: 0 0 10px;
+  font-size: 1.02rem;
+}
+
+.lab-cards-row {
+  margin-bottom: 12px;
+}
+
+.lab-cards-label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 800;
+  font-size: 0.9rem;
+}
+
+.lab-cards-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lab-card-btn,
+.lab-card-delete {
+  min-height: 44px;
+  max-width: 100%;
+  text-align: left;
+}
+
+.lab-card-btn[aria-pressed="true"] {
+  border-color: var(--purple);
+  background: #e0e7ff;
+  box-shadow: inset 0 0 0 1px var(--purple);
+}
+
+.lab-card-delete {
+  border-color: #f43f5e;
+  color: #be123c;
+}
+
+.lab-card-delete:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .portal-flow-line {
@@ -1244,6 +1388,15 @@ code {
 .world-node {
   cursor: grab;
   transition: filter 0.2s ease;
+}
+
+.world-node:focus-visible {
+  outline: none;
+}
+
+.world-node:focus-visible rect:first-of-type {
+  stroke: #0f172a;
+  stroke-width: 4px;
 }
 
 .world-node:active {
@@ -1332,6 +1485,163 @@ code {
   grid-template-columns: 1.38fr 0.72fr;
   gap: 20px;
   align-items: start;
+}
+
+/* Constructor de frases amb paraules al Laboratori */
+.phrase-builder-box {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 15px;
+  background: linear-gradient(145deg, #f5f3ff, #ecfeff);
+  border: 1.5px solid #a5b4fc;
+}
+
+.pb-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 0.9rem;
+}
+
+.pb-header span {
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.pb-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.pb-chip {
+  min-height: 38px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #c7d2fe;
+  background: #ffffff;
+  color: var(--text-main);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pb-chip:hover {
+  border-color: var(--purple);
+  background: #eef2ff;
+}
+
+.pb-chip.active {
+  background: #4f46e5;
+  color: #ffffff;
+  border-color: #4f46e5;
+}
+
+.pb-chip.pb-what.active {
+  background: #0e7490;
+  border-color: #0e7490;
+}
+
+.pb-chip:focus-visible,
+.btn:focus-visible,
+.arena-tab-btn:focus-visible,
+.step-pill:focus-visible,
+.quiz-opt-btn:focus-visible {
+  outline: 3px solid #0f172a;
+  outline-offset: 2px;
+}
+
+.substep-chip.st-mixed {
+  background: #fefce8;
+  border-color: #fde047;
+}
+
+.substep-chip.st-mixed strong {
+  color: #854d0e;
+}
+
+/* Reinici de progrés a la pantalla d'Inici */
+.reset-progress-card {
+  margin-top: 28px;
+  padding: 14px 18px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1.5px dashed #cbd5e1;
+}
+
+.reset-progress-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 0.92rem;
+  color: var(--text-muted);
+}
+
+.reset-confirm-state {
+  color: #9f1239;
+  font-weight: 700;
+}
+
+.reset-confirm-btns {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-reset-trigger,
+.reset-confirm-btns .btn {
+  min-height: 44px;
+  padding: 8px 16px;
+  font-size: 0.9rem;
+}
+
+.btn-danger {
+  background: #e11d48;
+  color: #ffffff;
+}
+
+/* Marcadors separats del Quiz i vistes del Grimori */
+.highscore-row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.highscore-row .highscore-banner {
+  margin-top: 0;
+}
+
+.easy-score-banner {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.grimoire-switcher {
+  margin-top: 12px;
+  margin-bottom: 0;
+}
+
+.grimoire-view {
+  display: none;
+}
+
+.grimoire-view.active {
+  display: block;
+}
+
+.grim-tips-list li {
+  align-items: flex-start;
+  padding: 6px 0;
 }
 
 .formula-bar-wrap {
@@ -2333,7 +2643,8 @@ code {
   /* Un filtre o una transformació en un avantpassat faria que «fixed» no es fixés a la pantalla */
   .topbar,
   #tab-adventure .card,
-  #arena-builder .card {
+  #arena-builder .card,
+  #arena-detective .card {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
   }
@@ -2422,7 +2733,8 @@ code {
   }
 
   #tab-adventure,
-  #arena-builder {
+  #arena-builder,
+  #arena-detective {
     padding-bottom: var(--action-h);
   }
 
@@ -2486,6 +2798,18 @@ code {
     scroll-margin-bottom: calc(var(--nav-h) + var(--action-h) + var(--safe-b) + 16px);
   }
 
+  #tab-arena .arena-mode-switcher {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  #tab-arena .arena-tab-btn {
+    flex: 1 1 auto;
+    padding: 9px 12px;
+    font-size: 0.88rem;
+    text-align: center;
+  }
+
   #tab-arena .arena-mode-switcher,
   #tab-arena .builder-picker {
     margin-bottom: 6px;
@@ -2541,6 +2865,11 @@ code {
     width: 527px;
     max-width: 100%;
     margin: 0 auto;
+  }
+
+  /* Amb la lletra gran, val més que es llegeixi que no pas que hi càpiga sencer */
+  html:not([data-text-scale="normal"]) .multiverse-svg {
+    width: 100%;
   }
 }
 

@@ -11,12 +11,13 @@ export const RANKS = [
 ];
 
 export const BADGES = [
-  { id: 'zero_hero', icon: '🌱', name: 'Des de Zero!', desc: 'Fas servir bé les paraules NO i I.' },
+  { id: 'zero_hero', icon: '🌱', name: 'Des de Zero!', desc: 'Fas servir bé les paraules NO, I i O.' },
   { id: 'first_jump', icon: '🚪', name: 'Primera Porta', desc: 'Poses la teva primera fletxa.' },
   { id: 'diamond_radar', icon: '💎', name: 'Ull del Diamant', desc: 'Saps quan una cosa pot passar (◇).' },
   { id: 'cube_shield', icon: '🛡️', name: 'Seguretat Total', desc: 'Saps quan una cosa és segura (□).' },
-  { id: 'portal_master', icon: '🎓', name: 'Graduat en Lògica Modal', desc: 'Acabes les 9 missions.' },
-  { id: 'architect', icon: '🏗️', name: 'Dissenyador d\'Escenaris', desc: 'Supera 3 reptes de construir.' },
+  { id: 'portal_master', icon: '🎓', name: 'Graduat en Lògica Modal', desc: 'Acabes totes les missions.' },
+  { id: 'architect', icon: '🏗️', name: 'Dissenyador d\'Escenaris', desc: 'Supera 4 reptes de construir.' },
+  { id: 'detective_eye', icon: '🕵️', name: 'Ull de Detectiu', desc: 'Resol 4 casos de «Té raó en Krip?».' },
   { id: 'speedster', icon: '⚡', name: 'Reflexos Lògics', desc: 'Encerta 5 preguntes seguides.' }
 ];
 
@@ -85,20 +86,18 @@ export const MISSIONS = [
     id: 'm1',
     number: 1,
     title: 'Festa sense pluja',
-    subtitle: 'Tres paraules petites: NO, I, O',
+    subtitle: 'Dues paraules petites: NO i I',
     icon: '🎉',
     xp: 75,
-    badgeUnlock: 'zero_hero',
     image: 'assets/img/doors-scenarios.jpg',
     kripQuote: 'Avui fem una festa al pati! Què necessitem perquè surti bé?',
     storyHtml: `
-      <p>Cada dia fem servir aquestes tres paraules:</p>
+      <p>Cada dia fem servir aquestes dues paraules:</p>
       <ul class="story-list">
         <li><strong>NO</strong> capgira la frase.<br><em>«No plou» és cert quan «Plou» és fals.</em></li>
-        <li><strong>I</strong> ho vol tot.<br><em>«No plou i hi ha festa»: han de passar les dues coses.</em></li>
-        <li><strong>O</strong> en té prou amb una.<br><em>«Plou o hi ha festa»: ha de passar una de les dues coses, o totes dues.</em></li>
+        <li><strong>I</strong> ho vol tot alhora.<br><em>«No plou i hi ha festa»: han de passar totes dues coses.</em></li>
       </ul>
-      ${curious('Cada paraula té un dibuix: NO és <code>¬</code>, I és <code>∧</code> i O és <code>∨</code>. El paraigua és la lletra <code>q</code> i la festa, la <code>r</code>. Així, <code>¬p ∧ r</code> es llegeix «No plou i hi ha festa».')}
+      ${curious('Cada paraula té un dibuix: NO és <code>¬</code> i I és <code>∧</code>. El paraigua és la lletra <code>q</code> i la festa, la <code>r</code>. Així, <code>¬p ∧ r</code> es llegeix «No plou i hi ha festa».')}
     `,
     phrase: 'No plou, i no portes paraigua, i hi ha festa.',
     formula: '¬p ∧ ¬q ∧ r',
@@ -107,7 +106,6 @@ export const MISSIONS = [
       ['∧ ¬q', 'i no portes paraigua'],
       ['∧ r', 'i hi ha festa']
     ],
-    guided: true,
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Avui', row: 1, props: { p: true, q: true, r: false }, edit: ['p', 'q', 'r'] }
@@ -115,32 +113,95 @@ export const MISSIONS = [
       edges: []
     },
     getSteps(model, is) {
+      const pending = [];
+      const points = [];
+      if (!is('¬p')) {
+        pending.push('que no plogui');
+        points.push({ world: 'w1', prop: 'p' });
+      }
+      if (!is('¬q')) {
+        pending.push('treure el paraigua');
+        points.push({ world: 'w1', prop: 'q' });
+      }
+      if (!is('r')) {
+        pending.push('posar la festa');
+        points.push({ world: 'w1', prop: 'r' });
+      }
       return [
         {
-          ask: 'Fes que no plogui.',
-          help: 'Toca el botó «🌧️ Plou».',
-          point: [{ world: 'w1', prop: 'p' }],
-          done: is('¬p')
-        },
-        {
-          ask: 'Ja no cal el paraigua. Treu-lo!',
-          help: 'Toca el botó «☂️ Amb paraigua».',
-          point: [{ world: 'w1', prop: 'q' }],
-          done: is('¬q')
-        },
-        {
-          ask: 'Només falta la festa. Posa-la!',
-          help: 'Toca el botó «🚫 Sense festa».',
-          point: [{ world: 'w1', prop: 'r' }],
-          done: is('r')
+          ask: pending.length === 3
+            ? 'Canvia els botons d\'Avui (en l\'ordre que vulguis!) perquè es compleixin totes tres coses.'
+            : `Molt bé! Encara falta: ${pending.join(' i ')}.`,
+          help: `Toca els botons que falten a la targeta 🏠 Avui per aconseguir ${pending.join(' i ')}.`,
+          point: points,
+          done: is('¬p ∧ ¬q ∧ r')
         }
       ];
     },
     win: 'Quina festa! La frase demanava tres coses unides amb la paraula I. Passen totes tres, i per això és certa.'
   },
   {
-    id: 'm2',
+    id: 'm1b',
     number: 2,
+    title: 'Plou o hi ha festa',
+    subtitle: 'La paraula O: amb una n\'hi ha prou!',
+    icon: '🎈',
+    xp: 75,
+    badgeUnlock: 'zero_hero',
+    image: 'assets/img/doors-scenarios.jpg',
+    kripQuote: 'I què passa amb la paraula O? En lògica amaga una sorpresa molt útil!',
+    storyHtml: `
+      <p>Quan diem <strong>«Plou O hi ha festa»</strong>, n'hi ha prou amb una de les dues coses:</p>
+      <ul class="story-list">
+        <li>🌧️ Si només plou: <strong>és certa ✓</strong></li>
+        <li>🎉 Si només hi ha festa: <strong>és certa ✓</strong></li>
+        <li>🌧️🎉 I si plou <strong>i també</strong> hi ha festa? <strong>També és certa ✓!</strong></li>
+        <li>☀️🚫 Només és <strong>falsa ✗</strong> quan no passa cap de les dues coses.</li>
+      </ul>
+      <div class="rule-box cyan-box">
+        <strong>En lògica, «A o B» vol dir:</strong><br>
+        una cosa, o l'altra, o totes dues!
+      </div>
+      ${curious('La paraula O s\'escriu amb una ve baixa sense palet: <code>∨</code>. Així, <code>p ∨ r</code> vol dir «Plou o hi ha festa» (o totes dues coses!).')}
+    `,
+    phrase: 'Plou o hi ha festa.',
+    formula: 'p ∨ r',
+    pieces: [
+      ['p', 'Plou'],
+      ['∨ r', 'o hi ha festa']
+    ],
+    checkAt: ['w1', 'w2'],
+    model: {
+      worlds: [
+        { id: 'w1', name: '📅 Dissabte', row: 1, col: 1, props: { p: false, r: false }, edit: ['r'] },
+        { id: 'w2', name: '📅 Diumenge', row: 1, col: 2, props: { p: false, r: false }, edit: ['p', 'r'] }
+      ],
+      edges: []
+    },
+    cardNote: (world, is) => is('p ∨ r', world.id)
+      ? { ok: true, text: 'Certa' }
+      : { ok: false, text: 'Falsa' },
+    getSteps(model, is) {
+      return [
+        {
+          ask: 'Dissabte fa sol i no hi ha festa: la frase és falsa. Posa-hi festa perquè sigui certa!',
+          help: 'A 📅 Dissabte, toca «🚫 Sense festa».',
+          point: [{ world: 'w1', prop: 'r' }],
+          done: is('p ∨ r', 'w1')
+        },
+        {
+          ask: 'Diumenge tampoc no passa cap de les dues coses. Fes-la certa com vulguis: amb pluja, amb festa, o amb totes dues!',
+          help: 'A 📅 Diumenge, toca «☀️ No plou» o «🚫 Sense festa» (o tots dos!).',
+          point: [{ world: 'w2', prop: 'p' }, { world: 'w2', prop: 'r' }],
+          done: is('p ∨ r', 'w2')
+        }
+      ];
+    },
+    win: ' Fantàstic! Amb una sola cosa ja és certa. (Prova ara de posar pluja I festa alhora a Diumenge: veuràs que amb «O» continua sent certa!).'
+  },
+  {
+    id: 'm2',
+    number: 3,
     title: 'La promesa del paraigua',
     subtitle: 'Si plou, porto paraigua',
     icon: '☂️',
@@ -159,7 +220,7 @@ export const MISSIONS = [
         <strong>Només es trenca d'una manera:</strong><br>
         plou i no portes paraigua.
       </div>
-      ${curious('«Si plou, porto paraigua» s\'escriu <code>p → q</code>. Aquest signe <code>→</code> vol dir «si… aleshores…». No és com les fletxes entre targetes que veuràs a la missió 3.')}
+      ${curious('«Si plou, porto paraigua» s\'escriu <code>p → q</code>. Aquest signe <code>→</code> vol dir «si… aleshores…». No és com les fletxes entre targetes que veuràs a la missió 4.')}
     `,
     phrase: 'Si plou, porto paraigua.',
     formula: 'p → q',
@@ -169,7 +230,6 @@ export const MISSIONS = [
     ],
     means: { q: 'porto paraigua' },
     checkAt: ['w1', 'w2'],
-    guided: true,
     model: {
       worlds: [
         { id: 'w1', name: '📅 Dilluns', row: 1, col: 1, props: { p: true, q: false }, edit: ['q'] },
@@ -189,8 +249,8 @@ export const MISSIONS = [
           done: is('q', 'w1')
         },
         {
-          ask: 'Dimarts també l\'has trencat, i ja no tens cap més paraigua. Fes que dimarts no plogui.',
-          help: 'A la targeta 📅 Dimarts, toca «🌧️ Plou».',
+          ask: 'Dimarts també l\'has trencat, i ja no tens cap més paraigua. Com ho arregles?',
+          help: 'Fes que dimarts no plogui: toca «🌧️ Plou» a 📅 Dimarts.',
           point: [{ world: 'w2', prop: 'p' }],
           done: is('¬p', 'w2')
         }
@@ -200,7 +260,7 @@ export const MISSIONS = [
   },
   {
     id: 'm3',
-    number: 3,
+    number: 4,
     title: 'Què pot passar?',
     subtitle: 'Les fletxes porten al que pot passar',
     icon: '🚪',
@@ -221,7 +281,6 @@ export const MISSIONS = [
     phrase: 'A la tarda pot ploure.',
     formula: '◇p',
     means: { '◇': 'a la tarda pot passar que' },
-    guided: true,
     arrows: [['w1', 'w2']],
     model: {
       worlds: [
@@ -233,7 +292,7 @@ export const MISSIONS = [
     getSteps(model) {
       return [
         {
-          ask: 'Falta la fletxa que va d\'Ara a la Tarda. Posa-la!',
+          ask: 'Encara no surt cap fletxa d\'Ara cap a la Tarda. Connecta-les!',
           help: 'Toca el botó «➕ Posa», entre les dues targetes.',
           point: [{ from: 'w1', to: 'w2' }],
           done: hasArrow(model, 'w1', 'w2')
@@ -244,7 +303,7 @@ export const MISSIONS = [
   },
   {
     id: 'm4',
-    number: 4,
+    number: 5,
     title: 'El diamant: pot passar',
     subtitle: 'Amb una targeta n\'hi ha prou',
     icon: '💎',
@@ -304,7 +363,7 @@ export const MISSIONS = [
   },
   {
     id: 'm5',
-    number: 5,
+    number: 6,
     title: 'El quadrat: segur',
     subtitle: 'Ha de passar a totes les targetes',
     icon: '🛡️',
@@ -373,7 +432,7 @@ export const MISSIONS = [
   },
   {
     id: 'm6',
-    number: 6,
+    number: 7,
     title: 'Segur que podràs!',
     subtitle: 'El quadrat i el diamant, junts',
     icon: '🌈',
@@ -440,7 +499,7 @@ export const MISSIONS = [
   },
   {
     id: 'm7',
-    number: 7,
+    number: 8,
     title: 'Ara també compta?',
     subtitle: 'La fletxa que fa la volta ↺',
     icon: '⚙️',
@@ -496,7 +555,7 @@ export const MISSIONS = [
   },
   {
     id: 'm8',
-    number: 8,
+    number: 9,
     title: 'La festa sorpresa',
     subtitle: 'Estar segur o tenir dubtes',
     icon: '🕵️',
@@ -558,6 +617,7 @@ export const MISSIONS = [
 ];
 
 // Mateix format que les missions, sense assenyalar res fins que es demana ajuda.
+// Inclou reptes oberts amb múltiples solucions possibles!
 export const BUILDER_CHALLENGES = [
   {
     id: 'c1',
@@ -594,6 +654,45 @@ export const BUILDER_CHALLENGES = [
     win: 'En una tarda plou i en l\'altra no. Per això pot ploure, però no és segur.'
   },
   {
+    id: 'c_or',
+    title: 'Pluja o festa segura!',
+    xp: 85,
+    phrase: 'Segur que plourà o hi haurà festa, però no és segur que plogui.',
+    formula: '□(p ∨ r) ∧ ¬□p',
+    pieces: [
+      ['□(p ∨ r)', 'Segur que plourà o hi haurà festa'],
+      ['∧ ¬□p', 'però no és segur que plogui']
+    ],
+    means: { '□': 'a totes les tardes és veritat que' },
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: false, r: false }, edit: ['p', 'r'] },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: false, r: false }, edit: ['p', 'r'] }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    },
+    cardNote: (world, is) => world.id === 'w1' ? null
+      : is('p ∨ r', world.id) ? { ok: true, text: 'Plou o festa' } : { ok: false, text: 'Ni plou ni festa' },
+    getSteps(model, is) {
+      const badOr = ['w2', 'w3'].filter(id => !is('p ∨ r', id));
+      const allRain = is('□p');
+      return [{
+        ask: badOr.length > 0
+          ? 'Repte lliure! A cada tarda ha de passar com a mínim una cosa (pluja o festa), sense que plogui a totes dues.'
+          : 'A totes dues tardes passa alguna cosa, però ara plou a totes dues! Fes que en una tarda no plogui (però hi hagi festa!).',
+        help: badOr.length > 0
+          ? 'Per exemple: posa pluja a una tarda i festa a l\'altra!'
+          : 'Treu la pluja d\'una tarda i assegura\'t que allà hi hagi festa 🎉.',
+        point: badOr.length > 0
+          ? badOr.flatMap(world => [{ world, prop: 'p' }, { world, prop: 'r' }])
+          : allRain ? [{ world: 'w2', prop: 'p' }, { world: 'w3', prop: 'p' }] : [],
+        done: is('□(p ∨ r) ∧ ¬□p')
+      }];
+    },
+    win: 'Que bo! A totes dues tardes passa «pluja o festa» (és segur!), però no plou a totes dues. Hi ha diverses maneres de resoldre\'l!'
+  },
+  {
     id: 'c3',
     title: 'Només amb fletxes',
     xp: 90,
@@ -627,6 +726,48 @@ export const BUILDER_CHALLENGES = [
       }];
     },
     win: 'Ara l\'única fletxa porta a una tarda amb pluja 🌧️. La Tarda B ja no compta, perquè no hi arriba cap fletxa.'
+  },
+  {
+    id: 'c_promise',
+    title: 'Paraigua a punt (lliure)',
+    xp: 105,
+    phrase: 'Pot ploure i pot no ploure, i és segur que si plou portes paraigua.',
+    formula: '◇p ∧ ◇¬p ∧ □(p → q)',
+    pieces: [
+      ['◇p', 'Pot ploure'],
+      ['∧ ◇¬p', 'i pot no ploure'],
+      ['∧ □(p → q)', 'i és segur que si plou portes paraigua']
+    ],
+    arrows: [['w1', 'w2'], ['w1', 'w3']],
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: true, q: false }, edit: ['p', 'q'] },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: true, q: false }, edit: ['p', 'q'] }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    },
+    cardNote: (world, is) => world.id === 'w1' ? null
+      : is('p → q', world.id) ? { ok: true, text: 'Promesa bé' } : { ok: false, text: 'Promesa trencada' },
+    getSteps(model, is) {
+      const bothArrows = hasArrow(model, 'w1', 'w2') && hasArrow(model, 'w1', 'w3');
+      const broken = ['w2', 'w3'].filter(id => hasArrow(model, 'w1', id) && !is('p → q', id));
+      return [{
+        ask: !bothArrows
+          ? 'Perquè pugui ploure i pugui no ploure alhora, necessites fletxes cap a dues tardes diferents!'
+          : broken.length > 0
+            ? 'Repte lliure! Hi ha d\'haver una tarda amb pluja, una sense, i cap promesa trencada.'
+            : ' Les promeses estan bé, però ara el temps és igual a les dues tardes! Fes que en una plogui (amb paraigua) i en l\'altra no.',
+        help: !bothArrows
+          ? 'Posa les dues fletxes d\'Ara cap a Tarda A i Tarda B.'
+          : 'Posa 🌧️ Plou + ☂️ Amb paraigua en una tarda, i ☀️ No plou a l\'altra!',
+        point: !bothArrows
+          ? [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+          : [{ world: 'w2', prop: 'q' }, { world: 'w3', prop: 'p' }],
+        done: is('◇p ∧ ◇¬p ∧ □(p → q)')
+      }];
+    },
+    win: 'Disseny impecable! Pot ploure (en una tarda plou), pot fer sol (a l\'altra no plou) i mai no et mulles sense paraigua.'
   },
   {
     id: 'c4',
@@ -713,6 +854,75 @@ export const BUILDER_CHALLENGES = [
     win: 'Amb un pas només pots arribar a Demà, i allà plou 🌧️: és segur. Amb dos passos arribes a Demà passat, i allà no plou ☀️: ja no és segur.'
   },
   {
+    id: 'c_loop',
+    title: 'Pluja ara, sol després',
+    xp: 130,
+    phrase: 'Ara plou, però és segur que no plourà.',
+    formula: 'p ∧ □¬p',
+    pieces: [
+      ['p', 'Ara plou'],
+      ['∧ □¬p', 'però és segur que no plourà']
+    ],
+    means: { '□': 'on porten les fletxes, segur que' },
+    arrows: [['w1', 'w1']],
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false }, edit: ['p'] },
+        { id: 'w2', name: '🚪 Tarda', row: 2, props: { p: true }, edit: ['p'] }
+      ],
+      edges: [
+        { from: 'w1', to: 'w1' },
+        { from: 'w1', to: 'w2' }
+      ]
+    },
+    getSteps(model, is) {
+      const pts = [];
+      if (!is('p', 'w1')) pts.push({ world: 'w1', prop: 'p' });
+      if (hasArrow(model, 'w1', 'w1')) pts.push({ from: 'w1', to: 'w1' });
+      if (is('p', 'w2')) pts.push({ world: 'w2', prop: 'p' });
+      return [{
+        ask: 'Repte lliure! Ara ha de ploure, però cap fletxa que surti d\'Ara no pot anar a un lloc amb pluja.',
+        help: 'Posa pluja a 🏠 Ara, treu la fletxa ↺ que torna a Ara, i treu la pluja de 🚪 Tarda!',
+        point: pts,
+        done: is('p ∧ □¬p')
+      }];
+    },
+    win: 'Molt bé! Com que has tret la fletxa ↺, el que passa Ara no espatlla el que passarà a la Tarda.'
+  },
+  {
+    id: 'c_epistemic',
+    title: 'Falsa seguretat (lliure)',
+    xp: 135,
+    phrase: 'De debò no hi ha festa, però l\'Astra està segura que n\'hi ha.',
+    formula: '¬r ∧ □r',
+    pieces: [
+      ['¬r', 'De debò no hi ha festa'],
+      ['∧ □r', 'però l\'Astra està segura que hi ha festa']
+    ],
+    means: { '□': 'l\'Astra està segura que' },
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 De debò', row: 1, props: { r: true }, edit: ['r'] },
+        { id: 'w2', name: '💭 Idea A', row: 2, col: 1, props: { r: true }, edit: ['r'] },
+        { id: 'w3', name: '💭 Idea B', row: 2, col: 2, props: { r: false }, edit: ['r'] }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    },
+    getSteps(model, is) {
+      const pts = [];
+      if (is('r', 'w1')) pts.push({ world: 'w1', prop: 'r' });
+      if (!is('r', 'w2')) pts.push({ world: 'w2', prop: 'r' });
+      if (!is('r', 'w3')) pts.push({ world: 'w3', prop: 'r' });
+      return [{
+        ask: 'Repte lliure! L\'Astra es pot equivocar: fes que s\'imagini festa a totes les seves idees encara que de debò no n\'hi hagi.',
+        help: 'Treu la festa de 🏠 De debò i posa festa tant a 💭 Idea A com a 💭 Idea B.',
+        point: pts,
+        done: is('¬r ∧ □r')
+      }];
+    },
+    win: 'Exacte! Es pot estar segur d\'una cosa que en realitat és falsa (perquè de «De debò» no surt la fletxa ↺ cap a si mateixa!).'
+  },
+  {
     id: 'c2',
     title: 'Un cas ben estrany',
     xp: 80,
@@ -735,6 +945,186 @@ export const BUILDER_CHALLENGES = [
       }];
     },
     win: 'Que estrany! 🤯 «Segur» només falla si una fletxa porta a una targeta on no plou. Ara no hi ha cap fletxa, i per tant no pot fallar. En lògica, això compta com a cert.'
+  }
+];
+
+// Reptes de llegir i jutjar un dibuix: «Té raó en Krip?»
+// Quan hi ha "proofAsk", després d'encertar el veredicte cal tocar la targeta que ho demostra!
+export const DETECTIVE_CHALLENGES = [
+  {
+    id: 'd1',
+    title: 'Tot alhora?',
+    xp: 60,
+    claim: 'Avui plou i hi ha festa.',
+    formula: 'p ∧ r',
+    pieces: [
+      ['p', 'Plou'],
+      ['∧ r', 'i hi ha festa']
+    ],
+    kripRight: false,
+    wrongVerdictHint: 'La paraula I ho vol tot! Mira la targeta d\'Avui: hi passen totes dues coses?',
+    win: 'L\'has enxampat! Plou 🌧️, però no hi ha festa. Com que la paraula I demana totes dues coses, la frase d\'en Krip és falsa.',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Avui', row: 1, props: { p: true, r: false } }
+      ],
+      edges: []
+    }
+  },
+  {
+    id: 'd2',
+    title: 'El truc de la O',
+    xp: 70,
+    claim: 'Avui plou o hi ha festa.',
+    formula: 'p ∨ r',
+    pieces: [
+      ['p', 'Plou'],
+      ['∨ r', 'o hi ha festa']
+    ],
+    kripRight: true,
+    wrongVerdictHint: 'Recorda com funciona la O en lògica: si passen totes dues coses alhora, també val!',
+    win: 'En Krip té tota la raó! Plou i també hi ha festa 🎉. En lògica, «A o B» és cert quan en passa una i també quan passen totes dues!',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Avui', row: 1, props: { p: true, r: true } }
+      ],
+      edges: []
+    }
+  },
+  {
+    id: 'd3',
+    title: 'Dia de sol sense paraigua',
+    xp: 75,
+    claim: 'No he trencat la promesa: si plou, porto paraigua.',
+    formula: 'p → q',
+    pieces: [
+      ['p →', 'Si plou,'],
+      ['q', 'porto paraigua']
+    ],
+    means: { q: 'porto paraigua' },
+    kripRight: true,
+    wrongVerdictHint: 'La promesa només parlava dels dies de pluja. Avui plou?',
+    win: 'Té raó! Avui fa sol ☀️. Com que no plou, no ha pogut trencar la promesa encara que hagi deixat el paraigua a casa.',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Avui', row: 1, props: { p: false, q: false } }
+      ],
+      edges: []
+    }
+  },
+  {
+    id: 'd4',
+    title: 'Busca el testimoni',
+    xp: 85,
+    claim: 'A la tarda pot haver-hi festa.',
+    formula: '◇r',
+    means: { '◇': 'a la tarda pot passar que' },
+    kripRight: true,
+    wrongVerdictHint: 'Per dir «pot passar», amb una sola tarda on arribi una fletxa i hi hagi festa ja n\'hi ha prou!',
+    proofAsk: 'Té raó! Ara toca la targeta que demostra que pot haver-hi festa.',
+    proofTargets: ['w2', 'w3'],
+    proofRight: ['w3'],
+    wrongProofHint: 'A la Tarda A no hi ha festa. Mira l\'altra tarda on arriba una fletxa!',
+    win: 'Exacte! La fletxa que arriba a la Tarda B troba una festa 🎉. Amb una targeta testimoni n\'hi ha prou per a ◇r!',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: false, r: false } },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: true, r: true } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
+  },
+  {
+    id: 'd5',
+    title: 'Caça el contraexemple!',
+    xp: 95,
+    claim: 'Segur que a la tarda plourà.',
+    formula: '□p',
+    means: { '□': 'a la tarda segur que' },
+    kripRight: false,
+    wrongVerdictHint: '«Segur» vol dir a TOTES les tardes on porten les fletxes. Mira-les totes dues!',
+    proofAsk: 'S\'equivoca! Toca la targeta que li espatlla el «segur» (el contraexemple).',
+    proofTargets: ['w2', 'w3'],
+    proofRight: ['w3'],
+    wrongProofHint: 'A la Tarda A sí que hi plou 🌧️. Toca la tarda on NO plou!',
+    win: 'Caçat! A la Tarda B hi arriba una fletxa i hi fa sol ☀️. Amb una sola targeta que falli, ja no és segur!',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: true } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: true } },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: false } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
+  },
+  {
+    id: 'd6',
+    title: 'La targeta trampa',
+    xp: 105,
+    claim: 'Segur que a la tarda plourà.',
+    formula: '□p',
+    means: { '□': 'a la tarda segur que' },
+    kripRight: true,
+    wrongVerdictHint: 'Fixa\'t molt bé en les fletxes! Hi arriba alguna fletxa, a la Tarda B?',
+    proofAsk: 'Molt ben vist, no has caigut al parany! Toca l\'única tarda que compta de debò.',
+    proofTargets: ['w2', 'w3'],
+    proofRight: ['w2'],
+    wrongProofHint: 'A la Tarda B no hi arriba cap fletxa, així que no compta! Toca la tarda on sí que arriba la fletxa.',
+    win: 'Brillant! Encara que a la Tarda B faci sol, no hi porta cap fletxa i no compta. L\'única fletxa va a la Tarda A, i allà plou 🌧️!',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: true } },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: false } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }]
+    }
+  },
+  {
+    id: 'd7',
+    title: 'Compte amb la volta ↺',
+    xp: 115,
+    claim: 'Segur que plou a tot arreu on porten les fletxes del Matí.',
+    formula: '□p',
+    means: { '□': 'a totes les targetes on porten les fletxes, segur que' },
+    kripRight: false,
+    wrongVerdictHint: 'Mira el costat dret de la targeta 🌅 Matí: en surt una fletxa que fa la volta ↺ i torna al Matí!',
+    proofAsk: 'Enxampat! Toca la targeta on arriba una fletxa del Matí i NO hi plou.',
+    proofTargets: ['w1', 'w2'],
+    proofRight: ['w1'],
+    wrongProofHint: 'A la Tarda sí que hi plou 🌧️. Però la fletxa ↺ torna al Matí, i al Matí fa sol!',
+    win: 'Quin ull de detectiu! La fletxa ↺ fa que el mateix 🌅 Matí també compti, i al Matí no plou ☀️. Per això □p és falsa!',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🌅 Matí', row: 1, props: { p: false } },
+        { id: 'w2', name: '🌇 Tarda', row: 2, props: { p: true } }
+      ],
+      edges: [{ from: 'w1', to: 'w1' }, { from: 'w1', to: 'w2' }]
+    }
+  },
+  {
+    id: 'd8',
+    title: 'El secret de l\'Astra',
+    xp: 120,
+    claim: 'L\'Astra té dubtes de si hi ha festa.',
+    formula: '◇r ∧ ◇¬r',
+    pieces: [
+      ['◇r', 'L\'Astra creu que potser hi ha festa'],
+      ['∧ ◇¬r', 'i també creu que potser no n\'hi ha']
+    ],
+    means: { '◇': 'l\'Astra creu que potser' },
+    kripRight: false,
+    wrongVerdictHint: 'Per tenir dubtes s\'ha d\'imaginar una idea amb festa i una idea sense festa. Mira les dues idees de l\'Astra!',
+    win: 'Exacte, s\'equivoca! A totes dues idees de l\'Astra hi ha festa 🎉: no té cap dubte, n\'està ben segura! (Ja no és sorpresa!).',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 De debò', row: 1, props: { r: true } },
+        { id: 'w2', name: '💭 Idea A', row: 2, col: 1, props: { r: true } },
+        { id: 'w3', name: '💭 Idea B', row: 2, col: 2, props: { r: true } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
   }
 ];
 
@@ -786,24 +1176,48 @@ export const EASY_QUIZ_BANK = [
   },
   {
     id: 'k07',
-    q: 'Surten dues fletxes: una va a una tarda amb pluja 🌧️ i l\'altra a una tarda sense pluja ☀️. Què pots dir?',
+    q: 'Mira aquest dibuix. Què pots dir des d\'«Ara»?',
     options: ['Pot ploure, però no és segur.', 'Segur que plourà.', 'No pot ploure.'],
     correct: 0,
-    explain: 'Hi ha una targeta amb pluja: pot ploure. Però n\'hi ha una altra sense: no és segur.'
+    explain: 'Hi ha una targeta amb pluja: pot ploure. Però n\'hi ha una altra sense: no és segur.',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: true } },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: false } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
   },
   {
     id: 'k08',
-    q: 'Surten dues fletxes, i totes dues van a tardes amb pluja 🌧️. Què pots dir?',
+    q: 'Mira cap on van les fletxes d\'«Ara». Què pots dir?',
     options: ['Segur que plourà.', 'Potser no plourà.', 'No pot ploure.'],
     correct: 0,
-    explain: 'Plou a totes les targetes on arriben les fletxes. Això vol dir «segur».'
+    explain: 'Plou a totes les targetes on arriben les fletxes. Això vol dir «segur».',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: true } },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: true } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
   },
   {
     id: 'k09',
-    q: 'Surten dues fletxes, i totes dues van a tardes sense pluja ☀️. Què pots dir?',
+    q: 'Mira les dues tardes d\'aquest dibuix. Què pots dir?',
     options: ['No pot ploure.', 'Pot ploure.', 'Segur que plourà.'],
     correct: 0,
-    explain: 'Cap fletxa porta a una targeta amb pluja. Per això no pot ploure.'
+    explain: 'Cap fletxa porta a una targeta amb pluja. Per això no pot ploure.',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: true } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: false } },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: false } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
   },
   {
     id: 'k10',
@@ -821,10 +1235,18 @@ export const EASY_QUIZ_BANK = [
   },
   {
     id: 'k12',
-    q: 'Hi ha una targeta amb pluja, però no hi arriba cap fletxa. Compta?',
-    options: ['No, no compta.', 'Sí, compta igual.', 'Només compta si és de tarda.'],
+    q: 'Mira la Tarda B (hi plou, però no hi arriba cap fletxa). Pot ploure a la tarda?',
+    options: ['No: a la Tarda B no hi arriba cap fletxa.', 'Sí: a la Tarda B hi plou.', 'Segur que plourà.'],
     correct: 0,
-    explain: 'Només compten les targetes on arriben les fletxes.'
+    explain: 'Només compten les targetes on arriben les fletxes! L\'única fletxa va a la Tarda A, on fa sol.',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: false } },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: true } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }]
+    }
   },
   {
     id: 'k13',
@@ -842,24 +1264,47 @@ export const EASY_QUIZ_BANK = [
   },
   {
     id: 'k15',
-    q: 'L\'Astra s\'imagina un dia amb festa 🎉 i un dia sense festa. Què li passa?',
+    q: 'Mira les dues idees que s\'imagina l\'Astra. Què li passa?',
     options: ['Té dubtes.', 'Està segura que hi ha festa.', 'Està segura que no n\'hi ha.'],
     correct: 0,
-    explain: 'S\'imagina les dues coses. Per això té dubtes.'
+    explain: 'S\'imagina una idea amb festa i una sense. Per això té dubtes.',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 De debò', row: 1, props: { r: true } },
+        { id: 'w2', name: '💭 Idea A', row: 2, col: 1, props: { r: true } },
+        { id: 'w3', name: '💭 Idea B', row: 2, col: 2, props: { r: false } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
   },
   {
     id: 'k16',
-    q: 'A totes les idees de l\'Astra hi ha festa 🎉. Què li passa?',
+    q: 'Mira què s\'imagina l\'Astra a totes les seves idees. Què li passa?',
     options: ['Està segura que hi ha festa.', 'Té dubtes.', 'Està segura que no n\'hi ha.'],
     correct: 0,
-    explain: 'Si hi ha festa a totes les idees, n\'està segura.'
+    explain: 'Si hi ha festa a totes les seves idees, n\'està segura (encara que de debò no n\'hi hagi!).',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 De debò', row: 1, props: { r: false } },
+        { id: 'w2', name: '💭 Idea A', row: 2, col: 1, props: { r: true } },
+        { id: 'w3', name: '💭 Idea B', row: 2, col: 2, props: { r: true } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
   },
   {
     id: 'k17',
-    q: 'Una fletxa fa la volta i torna a la mateixa targeta ↺. Què vol dir?',
-    options: ['Que aquesta targeta també compta.', 'Que aquesta targeta no compta.', 'Que has de tornar a començar.'],
+    q: 'Mira la fletxa que fa la volta i torna al Matí ↺. Què vol dir?',
+    options: ['Que el Matí també compta.', 'Que el Matí no compta.', 'Que a la Tarda no hi plou.'],
     correct: 0,
-    explain: 'La fletxa ↺ arriba a la mateixa targeta. Per això aquella targeta també compta.'
+    explain: 'La fletxa ↺ arriba a la mateixa targeta. Per això el Matí també compta (i com que al Matí no plou, no és segur que plogui!).',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🌅 Matí', row: 1, props: { p: false } },
+        { id: 'w2', name: '🌇 Tarda', row: 2, props: { p: true } }
+      ],
+      edges: [{ from: 'w1', to: 'w1' }, { from: 'w1', to: 'w2' }]
+    }
   },
   {
     id: 'k18',
@@ -867,6 +1312,21 @@ export const EASY_QUIZ_BANK = [
     options: ['Segur que no plourà.', 'Potser no plourà.', 'No és segur que plogui.'],
     correct: 0,
     explain: 'Si no pot ploure, no plou en cap targeta: segur que no plourà.'
+  },
+  {
+    id: 'k19',
+    q: 'Mira les dues tardes del dibuix. Quina d\'aquestes frases és CERTA?',
+    options: ['Segur que plourà o hi haurà festa.', 'Segur que plourà.', 'Segur que hi haurà festa.'],
+    correct: 0,
+    explain: 'A la Tarda A plou i a la Tarda B hi ha festa: a totes dues tardes es compleix «plou o hi ha festa»!',
+    model: {
+      worlds: [
+        { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
+        { id: 'w2', name: '🚪 Tarda A', row: 2, col: 1, props: { p: true, r: false } },
+        { id: 'w3', name: '🚪 Tarda B', row: 2, col: 2, props: { p: false, r: true } }
+      ],
+      edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
+    }
   }
 ];
 
