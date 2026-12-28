@@ -271,7 +271,7 @@ export class Practice {
     this.onWin = onWin;
     root.innerHTML = `
       <div class="pr-phrase">
-        <img src="assets/img/krip-mascot.jpg" alt="" class="pr-krip" />
+        <img src="assets/img/krip-mascot.webp" alt="" class="pr-krip" />
         <div>
           <span class="pr-lead">Fem que aquesta frase sigui certa:</span>
           <strong class="pr-sentence"></strong>
@@ -418,7 +418,7 @@ export class DetectivePractice {
     this.onWin = onWin;
     root.innerHTML = `
       <div class="pr-phrase">
-        <img src="assets/img/krip-mascot.jpg" alt="" class="pr-krip" />
+        <img src="assets/img/krip-mascot.webp" alt="" class="pr-krip" />
         <div>
           <span class="pr-lead">🕵️ En Krip mira aquest dibuix i afirma:</span>
           <strong class="pr-sentence"></strong>

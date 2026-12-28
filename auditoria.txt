@@ -1,6 +1,6 @@
 # DOSSIER D'AUDITORIA COMPLETA — MULTIVERS MODAL (Lògica Modal des de Zero)
 
-- **Versió:** 26 de desembre de 2026
+- **Versió:** 28.12.2026 · ed6309
 - **App en viu:** https://sergicas.github.io/multivers-modal/
 - **Repositori:** https://github.com/sergicas/multivers-modal
 - **Què és:** joc educatiu en català perquè nens i joves aprenguin lògica modal des de zero. Web i app d'iPhone (la mateixa web dins d'un `WKWebView`).
@@ -30,7 +30,10 @@
 - Grimori amb «Guia fàcil» per a nens i vista de «Símbols i sistemes», i Laboratori amb constructor de frases amb paraules (dos desplegables, amb el verb en la forma que toca, i el resultat al costat), propietat Euclidiana (5), desglossament dins de `□`/`◇` i control amb teclat sobre les targetes SVG.
 - Reinici segur del progrés des de la pantalla d'Inici (amb confirmació pròpia compatible amb `WKWebView`).
 
+- Proves automàtiques a `scripts/proves.py`; imatges en WebP (de 2,8 MB a uns 260 KB); marca de versió visible a la pantalla d'inici.
+
 ## Què ja sabem que falta
+- A la pregunta d'experts `q30` (axioma K), la resposta bona és la fórmula més llarga amb diferència.
 - No s'ha provat amb VoiceOver real en dispositiu ni amb un grup de nens a l'aula.
 
 ---
@@ -49,7 +52,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Multivers Modal — L'Aventura dels Mons Possibles</title>
-  <link rel="stylesheet" href="css/styles.css" />
+  <link rel="stylesheet" href="css/styles.css?v=ed6309" />
 </head>
 <body>
   <!-- Fons espacial animat -->
@@ -107,7 +110,7 @@
           </div>
 
           <div class="krip-welcome-strip">
-            <img src="assets/img/krip-mascot.jpg" alt="Krip, el gat guia" class="krip-avatar-sm" />
+            <img src="assets/img/krip-mascot.webp" alt="Krip, el gat guia" class="krip-avatar-sm" />
             <div class="krip-bubble-mini">
               <strong>Krip diu:</strong> «Hola! Jo t'acompanyaré. Les missions són molt curtes. Hi anem?»
             </div>
@@ -116,7 +119,7 @@
 
         <div class="hero-visual">
           <div class="hero-banner-frame">
-            <img src="assets/img/doors-scenarios.jpg" alt="Portes cap a diferents escenaris possibles" class="hero-img" />
+            <img src="assets/img/doors-scenarios.webp" alt="Portes cap a diferents escenaris possibles" class="hero-img" />
             <div class="floating-chip chip-dia">◇ Pot passar</div>
             <div class="floating-chip chip-box">□ Segur</div>
           </div>
@@ -151,6 +154,7 @@
           </div>
         </div>
       </div>
+      <p class="app-version">Versió del 28.12.2026 · ed6309</p>
     </section>
 
     <!-- ==================== SECCIÓ 2: AVENTURA (MISSIONS) ==================== -->
@@ -167,7 +171,7 @@
         <!-- Columna esquerra: Història, Krip i teoria visual -->
         <div class="card story-card">
           <div class="story-banner-wrap">
-            <img id="mission-img" src="assets/img/doors-scenarios.jpg" alt="Il·lustració de la missió" class="story-banner-img" />
+            <img id="mission-img" src="assets/img/doors-scenarios.webp" alt="Il·lustració de la missió" class="story-banner-img" />
             <span class="mission-xp-tag" id="mission-xp-tag">+80 XP</span>
           </div>
 
@@ -180,7 +184,7 @@
           </div>
 
           <div class="krip-dialog">
-            <img src="assets/img/krip-mascot.jpg" alt="Krip" class="krip-avatar" />
+            <img src="assets/img/krip-mascot.webp" alt="Krip" class="krip-avatar" />
             <div class="speech-bubble" id="mission-krip-quote"></div>
           </div>
 
@@ -332,7 +336,7 @@
         <div class="card quiz-card">
           <!-- Pantalla inicial del Quiz -->
           <div id="quiz-lobby" class="quiz-lobby">
-            <img src="assets/img/krip-mascot.jpg" alt="Krip" class="krip-avatar-lg" />
+            <img src="assets/img/krip-mascot.webp" alt="Krip" class="krip-avatar-lg" />
             <h2>⚡ Què en saps?</h2>
             <p>Són deu preguntes (moltes amb dibuix!). Llegeix-les amb calma i tria una resposta. Si t'equivoques, t'explicaré per què.</p>
             <div class="highscore-row">
@@ -384,7 +388,7 @@
     <!-- ==================== SECCIÓ 5: GRIMORI MODAL (GUIA VISUAL) ==================== -->
     <section id="tab-grimoire" class="tab-panel">
       <div class="grimoire-hero card">
-        <img src="assets/img/modal-gadgets.jpg" alt="Artefactes de possibilitat i necessitat" class="grimoire-banner-img" />
+        <img src="assets/img/modal-gadgets.webp" alt="Artefactes de possibilitat i necessitat" class="grimoire-banner-img" />
         <div>
           <h2>📖 El Grimori: Resum de Trucs i Regles</h2>
           <p>Aquí tens tot el que has après a les missions ben resumit. Tria la <strong>Guia fàcil</strong> amb paraules de cada dia o la vista de <strong>Símbols i sistemes</strong>!</p>
@@ -564,7 +568,7 @@
           </div>
 
           <div class="card grim-card span-2 flavors-card">
-            <img src="assets/img/detectives-portals.jpg" alt="Detectius i escenaris modals" class="flavors-img" />
+            <img src="assets/img/detectives-portals.webp" alt="Detectius i escenaris modals" class="flavors-img" />
             <div>
               <h3>🎭 Els 4 Sabors de la Lògica Modal</h3>
               <div class="flavors-mini-grid">
@@ -601,7 +605,7 @@
     </div>
   </div>
 
-  <script src="js/bundle.js"></script>
+  <script src="js/bundle.js?v=ed6309"></script>
 </body>
 </html>
 ```
@@ -1594,7 +1598,7 @@ export class Practice {
     this.onWin = onWin;
     root.innerHTML = `
       <div class="pr-phrase">
-        <img src="assets/img/krip-mascot.jpg" alt="" class="pr-krip" />
+        <img src="assets/img/krip-mascot.webp" alt="" class="pr-krip" />
         <div>
           <span class="pr-lead">Fem que aquesta frase sigui certa:</span>
           <strong class="pr-sentence"></strong>
@@ -1741,7 +1745,7 @@ export class DetectivePractice {
     this.onWin = onWin;
     root.innerHTML = `
       <div class="pr-phrase">
-        <img src="assets/img/krip-mascot.jpg" alt="" class="pr-krip" />
+        <img src="assets/img/krip-mascot.webp" alt="" class="pr-krip" />
         <div>
           <span class="pr-lead">🕵️ En Krip mira aquest dibuix i afirma:</span>
           <strong class="pr-sentence"></strong>
@@ -1953,7 +1957,7 @@ export const MISSIONS = [
     subtitle: 'Coses certes i coses falses',
     icon: '🌱',
     xp: 60,
-    image: 'assets/img/doors-scenarios.jpg',
+    image: 'assets/img/doors-scenarios.webp',
     kripQuote: 'Hola! Soc en Krip. Avui mirarem si una frase és certa o falsa.',
     storyHtml: `
       <p>Mires per la finestra i dius: <strong>«Plou»</strong>.</p>
@@ -1991,7 +1995,7 @@ export const MISSIONS = [
     subtitle: 'Dues paraules petites: NO i I',
     icon: '🎉',
     xp: 75,
-    image: 'assets/img/doors-scenarios.jpg',
+    image: 'assets/img/doors-scenarios.webp',
     kripQuote: 'Avui fem una festa al pati! Què necessitem perquè surti bé?',
     storyHtml: `
       <p>Cada dia fem servir aquestes dues paraules:</p>
@@ -2047,7 +2051,7 @@ export const MISSIONS = [
     icon: '🎈',
     xp: 75,
     badgeUnlock: 'zero_hero',
-    image: 'assets/img/doors-scenarios.jpg',
+    image: 'assets/img/doors-scenarios.webp',
     kripQuote: 'I què passa amb la paraula O? En lògica amaga una sorpresa molt útil!',
     storyHtml: `
       <p>Quan diem <strong>«Plou O hi ha festa»</strong>, n'hi ha prou amb una de les dues coses:</p>
@@ -2106,7 +2110,7 @@ export const MISSIONS = [
     subtitle: 'Si plou, porto paraigua',
     icon: '☂️',
     xp: 80,
-    image: 'assets/img/doors-scenarios.jpg',
+    image: 'assets/img/doors-scenarios.webp',
     kripQuote: 'Una promesa es pot complir o es pot trencar. Saps quan es trenca aquesta?',
     storyHtml: `
       <p>Fas una promesa: <strong>«Si plou, porto paraigua»</strong>.</p>
@@ -2167,7 +2171,7 @@ export const MISSIONS = [
     icon: '🚪',
     xp: 90,
     badgeUnlock: 'first_jump',
-    image: 'assets/img/doors-scenarios.jpg',
+    image: 'assets/img/doors-scenarios.webp',
     kripQuote: 'Ara no plou. I a la tarda? Potser sí! Vine, que ho dibuixarem.',
     storyHtml: `
       <p>Una <strong>targeta</strong> explica com estan les coses: com estan ara, o com podrien estar a la tarda.</p>
@@ -2211,7 +2215,7 @@ export const MISSIONS = [
     icon: '💎',
     xp: 100,
     badgeUnlock: 'diamond_radar',
-    image: 'assets/img/modal-gadgets.jpg',
+    image: 'assets/img/modal-gadgets.webp',
     kripQuote: 'Mira quin diamant! Serveix per dir que una cosa pot passar.',
     storyHtml: `
       <p>No sabem com serà la tarda. Ens n'imaginem dues: <strong>🚪 Tarda A</strong> i <strong>🚪 Tarda B</strong>.</p>
@@ -2271,7 +2275,7 @@ export const MISSIONS = [
     icon: '🛡️',
     xp: 110,
     badgeUnlock: 'cube_shield',
-    image: 'assets/img/modal-gadgets.jpg',
+    image: 'assets/img/modal-gadgets.webp',
     kripQuote: 'Una cosa que pot passar no sempre és segura. Saps quina diferència hi ha?',
     storyHtml: `
       <div class="rule-box gold-box">
@@ -2339,7 +2343,7 @@ export const MISSIONS = [
     subtitle: 'El quadrat i el diamant, junts',
     icon: '🌈',
     xp: 120,
-    image: 'assets/img/doors-scenarios.jpg',
+    image: 'assets/img/doors-scenarios.webp',
     kripQuote: 'Demà hi ha festa! Vull que hi puguis anar, passi el que passi.',
     storyHtml: `
       <p>Avui a la tarda et pot tocar <strong>futbol ⚽</strong> o <strong>cinema 🎬</strong>. Encara no saps quina de les dues coses serà.</p>
@@ -2406,7 +2410,7 @@ export const MISSIONS = [
     subtitle: 'La fletxa que fa la volta ↺',
     icon: '⚙️',
     xp: 130,
-    image: 'assets/img/doors-scenarios.jpg',
+    image: 'assets/img/doors-scenarios.webp',
     kripQuote: 'Si és segur que plourà, vol dir que al matí ja plou? Pensa-hi bé!',
     storyHtml: `
       <p>De vegades, una fletxa surt d'una targeta, fa la volta i torna a la mateixa targeta: <strong>↺</strong>.</p>
@@ -2462,7 +2466,7 @@ export const MISSIONS = [
     subtitle: 'Estar segur o tenir dubtes',
     icon: '🕵️',
     xp: 150,
-    image: 'assets/img/detectives-portals.jpg',
+    image: 'assets/img/detectives-portals.webp',
     kripQuote: 'Fem una festa sorpresa a la meva amiga Astra. Xst! No ho pot saber!',
     storyHtml: `
       <p>La targeta <strong>🏠 De debò</strong> és el que passa de veritat.</p>
@@ -7621,6 +7625,13 @@ code {
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.8);
   border: 1.5px dashed #cbd5e1;
+}
+
+.app-version {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--text-muted);
 }
 
 .reset-progress-row {

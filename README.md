@@ -24,5 +24,6 @@ Aplicació interactiva, visual i gamificada en **català** per **aprendre lògic
 
 ## 🛠️ Generar i compilar
 
-- **Web:** la pàgina només carrega `js/bundle.js`. Després de canviar qualsevol mòdul de `js/`, executa `python3 scripts/build.py` abans de publicar.
+- **Web:** la pàgina només carrega `js/bundle.js`. Després de canviar res, executa `python3 scripts/build.py`: refà `js/bundle.js`, la marca de versió i el dossier d'auditoria.
+- **Proves, abans de publicar:** `python3 scripts/proves.py` (cal Node i Xcode; menys d'un minut). Comprova el motor lògic, que totes les missions, reptes, casos i preguntes siguin coherents, i juga l'app sencera amb el motor de Safari en dues mides de pantalla i tres mides de lletra.
 - **iPhone:** obre `mobile/ios/MultiversModal.xcodeproj` amb Xcode i compila. La fase «Genera www» posa la web dins de l'app cada vegada; no cal copiar res a mà.

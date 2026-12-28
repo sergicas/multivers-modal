@@ -2040,7 +2040,7 @@ class Practice {
     this.onWin = onWin;
     root.innerHTML = `
       <div class="pr-phrase">
-        <img src="assets/img/krip-mascot.jpg" alt="" class="pr-krip" />
+        <img src="assets/img/krip-mascot.webp" alt="" class="pr-krip" />
         <div>
           <span class="pr-lead">Fem que aquesta frase sigui certa:</span>
           <strong class="pr-sentence"></strong>
@@ -2187,7 +2187,7 @@ class DetectivePractice {
     this.onWin = onWin;
     root.innerHTML = `
       <div class="pr-phrase">
-        <img src="assets/img/krip-mascot.jpg" alt="" class="pr-krip" />
+        <img src="assets/img/krip-mascot.webp" alt="" class="pr-krip" />
         <div>
           <span class="pr-lead">🕵️ En Krip mira aquest dibuix i afirma:</span>
           <strong class="pr-sentence"></strong>
@@ -2397,7 +2397,7 @@ const MISSIONS = [
     subtitle: 'Coses certes i coses falses',
     icon: '🌱',
     xp: 60,
-    image: 'assets/img/doors-scenarios.jpg',
+    image: 'assets/img/doors-scenarios.webp',
     kripQuote: 'Hola! Soc en Krip. Avui mirarem si una frase és certa o falsa.',
     storyHtml: `
       <p>Mires per la finestra i dius: <strong>«Plou»</strong>.</p>
@@ -2435,7 +2435,7 @@ const MISSIONS = [
     subtitle: 'Dues paraules petites: NO i I',
     icon: '🎉',
     xp: 75,
-    image: 'assets/img/doors-scenarios.jpg',
+    image: 'assets/img/doors-scenarios.webp',
     kripQuote: 'Avui fem una festa al pati! Què necessitem perquè surti bé?',
     storyHtml: `
       <p>Cada dia fem servir aquestes dues paraules:</p>
@@ -2491,7 +2491,7 @@ const MISSIONS = [
     icon: '🎈',
     xp: 75,
     badgeUnlock: 'zero_hero',
-    image: 'assets/img/doors-scenarios.jpg',
+    image: 'assets/img/doors-scenarios.webp',
     kripQuote: 'I què passa amb la paraula O? En lògica amaga una sorpresa molt útil!',
     storyHtml: `
       <p>Quan diem <strong>«Plou O hi ha festa»</strong>, n'hi ha prou amb una de les dues coses:</p>
@@ -2550,7 +2550,7 @@ const MISSIONS = [
     subtitle: 'Si plou, porto paraigua',
     icon: '☂️',
     xp: 80,
-    image: 'assets/img/doors-scenarios.jpg',
+    image: 'assets/img/doors-scenarios.webp',
     kripQuote: 'Una promesa es pot complir o es pot trencar. Saps quan es trenca aquesta?',
     storyHtml: `
       <p>Fas una promesa: <strong>«Si plou, porto paraigua»</strong>.</p>
@@ -2611,7 +2611,7 @@ const MISSIONS = [
     icon: '🚪',
     xp: 90,
     badgeUnlock: 'first_jump',
-    image: 'assets/img/doors-scenarios.jpg',
+    image: 'assets/img/doors-scenarios.webp',
     kripQuote: 'Ara no plou. I a la tarda? Potser sí! Vine, que ho dibuixarem.',
     storyHtml: `
       <p>Una <strong>targeta</strong> explica com estan les coses: com estan ara, o com podrien estar a la tarda.</p>
@@ -2655,7 +2655,7 @@ const MISSIONS = [
     icon: '💎',
     xp: 100,
     badgeUnlock: 'diamond_radar',
-    image: 'assets/img/modal-gadgets.jpg',
+    image: 'assets/img/modal-gadgets.webp',
     kripQuote: 'Mira quin diamant! Serveix per dir que una cosa pot passar.',
     storyHtml: `
       <p>No sabem com serà la tarda. Ens n'imaginem dues: <strong>🚪 Tarda A</strong> i <strong>🚪 Tarda B</strong>.</p>
@@ -2715,7 +2715,7 @@ const MISSIONS = [
     icon: '🛡️',
     xp: 110,
     badgeUnlock: 'cube_shield',
-    image: 'assets/img/modal-gadgets.jpg',
+    image: 'assets/img/modal-gadgets.webp',
     kripQuote: 'Una cosa que pot passar no sempre és segura. Saps quina diferència hi ha?',
     storyHtml: `
       <div class="rule-box gold-box">
@@ -2783,7 +2783,7 @@ const MISSIONS = [
     subtitle: 'El quadrat i el diamant, junts',
     icon: '🌈',
     xp: 120,
-    image: 'assets/img/doors-scenarios.jpg',
+    image: 'assets/img/doors-scenarios.webp',
     kripQuote: 'Demà hi ha festa! Vull que hi puguis anar, passi el que passi.',
     storyHtml: `
       <p>Avui a la tarda et pot tocar <strong>futbol ⚽</strong> o <strong>cinema 🎬</strong>. Encara no saps quina de les dues coses serà.</p>
@@ -2850,7 +2850,7 @@ const MISSIONS = [
     subtitle: 'La fletxa que fa la volta ↺',
     icon: '⚙️',
     xp: 130,
-    image: 'assets/img/doors-scenarios.jpg',
+    image: 'assets/img/doors-scenarios.webp',
     kripQuote: 'Si és segur que plourà, vol dir que al matí ja plou? Pensa-hi bé!',
     storyHtml: `
       <p>De vegades, una fletxa surt d'una targeta, fa la volta i torna a la mateixa targeta: <strong>↺</strong>.</p>
@@ -2906,7 +2906,7 @@ const MISSIONS = [
     subtitle: 'Estar segur o tenir dubtes',
     icon: '🕵️',
     xp: 150,
-    image: 'assets/img/detectives-portals.jpg',
+    image: 'assets/img/detectives-portals.webp',
     kripQuote: 'Fem una festa sorpresa a la meva amiga Astra. Xst! No ho pot saber!',
     storyHtml: `
       <p>La targeta <strong>🏠 De debò</strong> és el que passa de veritat.</p>
