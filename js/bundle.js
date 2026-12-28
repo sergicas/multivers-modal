@@ -2180,6 +2180,126 @@ class Practice {
   }
 }
 
+// ==================== LA PRIMERA PRÀCTICA: LA FINESTRA ====================
+// Primer es mira i es respon, després es canvia el temps i es torna a respondre la mateixa pregunta.
+// Cada botó diu què farà quan el toquis, i mai com estan les coses ara.
+class WindowPractice {
+  constructor(root, { onWin, onNext }) {
+    this.root = root;
+    this.onWin = onWin;
+    root.innerHTML = `
+      <div class="pr-phrase">
+        <img src="assets/img/krip-mascot.webp" alt="" class="pr-krip" />
+        <div class="win-bubble">
+          <span class="pr-lead">En Krip diu:</span>
+          <strong class="pr-sentence"></strong>
+        </div>
+      </div>
+      <div class="win-scene" role="img">
+        <span class="win-sun" aria-hidden="true">☀️</span>
+        <span class="win-cloud" aria-hidden="true">☁️</span>
+        <span class="win-cloud win-cloud-2" aria-hidden="true">☁️</span>
+        <span class="win-rain" aria-hidden="true">${'<i></i>'.repeat(14)}</span>
+      </div>
+      <button type="button" class="btn btn-lg win-weather" data-act="weather" hidden></button>
+      <div class="pr-task" aria-live="polite">
+        <p class="pr-ask"></p>
+        <p class="pr-free-tip" hidden>🔬 Canvia el temps tantes vegades com vulguis, o continua.</p>
+        <details class="pr-symbols" hidden><summary>✏️ Com s'escriu amb símbols?</summary><div class="pr-symbols-body"></div></details>
+      </div>
+      <div class="pr-actions">
+        <button type="button" class="btn btn-lg btn-verdict-yes" data-answer="true">👍 Sí</button>
+        <button type="button" class="btn btn-lg btn-verdict-no" data-answer="false">👎 No</button>
+        <button type="button" class="btn btn-secondary btn-lg" data-act="reset" aria-label="Torna a començar" hidden>↺ Torna a començar</button>
+        <button type="button" class="btn btn-primary btn-lg" data-act="next" hidden></button>
+      </div>`;
+    root.querySelectorAll('[data-answer]').forEach(btn => {
+      btn.addEventListener('click', () => this.answer(btn.dataset.answer === 'true'));
+    });
+    this.act('weather').addEventListener('click', () => this.changeWeather());
+    this.act('reset').addEventListener('click', () => {
+      sfx.playClick();
+      this.load(this.task, this.nextLabel);
+    });
+    this.act('next').addEventListener('click', () => {
+      sfx.playClick();
+      onNext();
+    });
+  }
+
+  $(selector) {
+    return this.root.querySelector(selector);
+  }
+
+  act(name) {
+    return this.$(`[data-act="${name}"]`);
+  }
+
+  load(task, nextLabel) {
+    this.task = task;
+    this.nextLabel = nextLabel;
+    this.raining = false;
+    this.phase = 'sun'; // 'sun' | 'change' | 'rain' | 'won'
+    this.$('.pr-sentence').textContent = `«${task.phrase}»`;
+    this.act('next').textContent = nextLabel;
+    this.$('.pr-symbols').open = false;
+    this.render('Mira la finestra. És veritat?');
+  }
+
+  render(text) {
+    const won = this.phase === 'won';
+    const asking = this.phase === 'sun' || this.phase === 'rain';
+    const scene = this.$('.win-scene');
+    scene.classList.toggle('is-raining', this.raining);
+    scene.setAttribute('aria-label', this.raining ? 'Per la finestra es veu que plou' : 'Per la finestra es veu que fa sol');
+    this.$('.pr-ask').textContent = text;
+    this.$('.pr-task').classList.toggle('is-won', won);
+    this.$('.pr-free-tip').hidden = !won;
+    this.$('.pr-symbols').hidden = !won;
+    this.root.querySelectorAll('[data-answer]').forEach(btn => { btn.hidden = !asking; });
+    this.act('weather').hidden = asking;
+    this.act('weather').textContent = this.raining ? '☀️ Fes que surti el sol' : '🌧️ Fes ploure';
+    this.act('weather').classList.toggle('is-pointed', this.phase === 'change');
+    this.act('reset').hidden = !won;
+    this.act('next').hidden = !won;
+  }
+
+  answer(yes) {
+    if (yes !== this.raining) {
+      sfx.playError();
+      this.render(this.raining
+        ? 'Torna a mirar la finestra: cau aigua! En Krip diu «Plou». És veritat?'
+        : 'Torna a mirar la finestra: fa sol! En Krip diu «Plou». És veritat?');
+      return;
+    }
+    if (!this.raining) {
+      sfx.playToggle(true);
+      this.phase = 'change';
+      this.render('Molt bé! Fa sol, i per això la frase «Plou» és falsa ✗. Ara canvia el temps!');
+      this.act('weather').focus({ preventScroll: true });
+      return;
+    }
+    this.phase = 'won';
+    this.render(this.task.win);
+    this.$('.pr-symbols-body').innerHTML = renderTaskSymbolsHtml(this.task);
+    this.onWin(this.task);
+    this.act('next').focus({ preventScroll: true });
+    this.$('.pr-task').scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
+
+  changeWeather() {
+    this.raining = !this.raining;
+    sfx.playToggle(this.raining);
+    if (this.phase === 'won') {
+      this.render(this.raining ? 'Plou. Ara la frase «Plou» és certa ✓.' : 'Fa sol. Ara la frase «Plou» és falsa ✗.');
+      return;
+    }
+    this.phase = 'rain';
+    this.render('En Krip torna a dir «Plou». I ara, és veritat?');
+    this.$('[data-answer]').focus({ preventScroll: true });
+  }
+}
+
 // ==================== MODE DETECTIU: «TÉ RAÓ EN KRIP?» ====================
 class DetectivePractice {
   constructor(root, { onWin, onNext }) {
@@ -2373,7 +2493,7 @@ const BADGES = [
 // - primer la situació i les paraules; els símbols, al final i només per a qui els vulgui veure;
 // - els noms tècnics, només dins de "Per a curiosos".
 //
-// Com funciona la pràctica (missions i reptes):
+// Com funciona la pràctica (missions i reptes; la missió 0 és diferent, amb una finestra):
 // - "phrase" és la frase que s'ha de fer certa;
 // - getSteps() diu què s'ha de fer. Es mostra només el primer pas pendent, i sempre és una ordre
 //   ("Posa…", "Treu…", "Fes que…"). "help" diu exactament què s'ha de tocar i "point" ho assenyala;
@@ -2409,24 +2529,8 @@ const MISSIONS = [
     `,
     phrase: 'Plou.',
     formula: 'p',
-    guided: true,
-    model: {
-      worlds: [
-        { id: 'w1', name: '🏠 Avui', row: 1, props: { p: false }, edit: ['p'] }
-      ],
-      edges: []
-    },
-    getSteps(model, is) {
-      return [
-        {
-          ask: 'Ara no plou. Toca «☀️ No plou» i fes que plogui.',
-          help: 'Toca el botó «☀️ No plou». Canviarà a «🌧️ Plou».',
-          point: [{ world: 'w1', prop: 'p' }],
-          done: is('p')
-        }
-      ];
-    },
-    win: 'Ara plou 🌧️. Per això la frase «Plou» és certa.'
+    window: true, // la fa WindowPractice (practice.js): mirar, respondre i canviar el temps
+    win: 'Sí! Ara plou, i per això la frase «Plou» és certa ✓. La frase és la mateixa: el que ha canviat és el temps.'
   },
   {
     id: 'm1',
@@ -4416,6 +4520,7 @@ function initResetProgress() {
 // ==================== SECCIÓ 2: MISSIONS ====================
 let currentMissionIdx = 0;
 let missionPractice = null;
+let windowPractice = null;
 
 // Al mòbil cada missió té dues pantalles: «learn» (història) i «practice» (exercici).
 // En pantalles amples es veuen totes dues i el commutador queda amagat per CSS.
@@ -4450,7 +4555,7 @@ function initMissionSection() {
     window.scrollTo(0, 0);
   });
 
-  missionPractice = new Practice(document.getElementById('mission-practice'), {
+  const handlers = {
     onWin: (m) => {
       sfx.playSuccess();
       launchConfetti(85);
@@ -4468,7 +4573,9 @@ function initMissionSection() {
       if (currentMissionIdx < MISSIONS.length - 1) openMission(currentMissionIdx + 1);
       else switchTab('arena');
     }
-  });
+  };
+  missionPractice = new Practice(document.getElementById('mission-practice-board'), handlers);
+  windowPractice = new WindowPractice(document.getElementById('mission-practice-window'), handlers);
 
   loadMission(nextMissionIdx());
 }
@@ -4514,7 +4621,9 @@ function loadMission(idx) {
   document.getElementById('mission-subtitle').textContent = m.subtitle;
   document.getElementById('mission-krip-quote').textContent = `«${m.kripQuote}»`;
   document.getElementById('mission-story-html').innerHTML = m.storyHtml;
-  missionPractice.load(m, idx < MISSIONS.length - 1 ? 'Missió següent →' : 'Ara, els reptes →');
+  document.getElementById('mission-practice-window').hidden = !m.window;
+  document.getElementById('mission-practice-board').hidden = Boolean(m.window);
+  (m.window ? windowPractice : missionPractice).load(m, idx < MISSIONS.length - 1 ? 'Missió següent →' : 'Ara, els reptes →');
 }
 
 // ==================== SECCIÓ 3: LABORATORI DEL MULTIVERS ====================

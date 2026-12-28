@@ -992,6 +992,114 @@ code {
   color: #15803d;
 }
 
+/* Primera pràctica: la finestra */
+.win-bubble {
+  padding: 8px 16px;
+  border: 2px solid #c7d2fe;
+  border-radius: 4px 18px 18px 18px;
+  background: #fff;
+}
+
+.win-bubble .pr-sentence {
+  font-size: 1.5rem;
+}
+
+.win-scene {
+  position: relative;
+  height: 210px;
+  max-width: 440px;
+  margin: 12px auto;
+  overflow: hidden;
+  border: 10px solid #b45309;
+  border-radius: 14px;
+  background: linear-gradient(#7dd3fc, #e0f2fe 75%, #86efac 75%);
+}
+
+.win-scene.is-raining {
+  background: linear-gradient(#64748b, #a8b5c7 75%, #4d8f68 75%);
+}
+
+/* Els travessers de la finestra */
+.win-scene::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#b45309, #b45309) center / 8px 100% no-repeat,
+    linear-gradient(#b45309, #b45309) center / 100% 8px no-repeat;
+}
+
+.win-sun,
+.win-cloud {
+  position: absolute;
+  top: 8px;
+  left: 14%;
+  font-size: 4rem;
+  line-height: 1;
+}
+
+.win-cloud-2 {
+  left: auto;
+  right: 12%;
+}
+
+.win-cloud,
+.win-rain,
+.is-raining .win-sun {
+  display: none;
+}
+
+.is-raining .win-cloud,
+.is-raining .win-rain {
+  display: block;
+}
+
+.win-rain i {
+  position: absolute;
+  top: 45%;
+  width: 4px;
+  height: 18px;
+  border-radius: 4px;
+  background: #dbeafe;
+  animation: win-drop 0.9s linear infinite;
+}
+
+.win-rain i:nth-child(1) { left: 4%; top: 40%; animation-delay: -0.00s; }
+.win-rain i:nth-child(2) { left: 11%; top: 63%; animation-delay: -0.37s; }
+.win-rain i:nth-child(3) { left: 18%; top: 86%; animation-delay: -0.74s; }
+.win-rain i:nth-child(4) { left: 25%; top: 61%; animation-delay: -0.21s; }
+.win-rain i:nth-child(5) { left: 32%; top: 84%; animation-delay: -0.58s; }
+.win-rain i:nth-child(6) { left: 39%; top: 59%; animation-delay: -0.05s; }
+.win-rain i:nth-child(7) { left: 46%; top: 82%; animation-delay: -0.42s; }
+.win-rain i:nth-child(8) { left: 53%; top: 57%; animation-delay: -0.79s; }
+.win-rain i:nth-child(9) { left: 60%; top: 80%; animation-delay: -0.26s; }
+.win-rain i:nth-child(10) { left: 67%; top: 55%; animation-delay: -0.63s; }
+.win-rain i:nth-child(11) { left: 74%; top: 78%; animation-delay: -0.10s; }
+.win-rain i:nth-child(12) { left: 81%; top: 53%; animation-delay: -0.47s; }
+.win-rain i:nth-child(13) { left: 88%; top: 76%; animation-delay: -0.84s; }
+.win-rain i:nth-child(14) { left: 95%; top: 51%; animation-delay: -0.31s; }
+
+@keyframes win-drop {
+  from { transform: translateY(-45px); opacity: 0; }
+  30% { opacity: 1; }
+  to { transform: translateY(70px); opacity: 0; }
+}
+
+.win-weather {
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto 12px;
+  background: #e0e7ff;
+  color: #312e81;
+  border: 2px solid #4f46e5;
+  border-bottom-width: 4px;
+}
+
+.win-weather[hidden] {
+  display: none;
+}
+
 /* Mode Detectiu «Té raó en Krip?» */
 .pr-detective-badge {
   background: #e0e7ff;

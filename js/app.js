@@ -12,7 +12,7 @@ import {
   enforceFrameProperty
 } from './logic-engine.js';
 import { MultiverseGraph } from './graph-view.js';
-import { Practice, PracticeBoard, DetectivePractice, plainName } from './practice.js';
+import { Practice, WindowPractice, PracticeBoard, DetectivePractice, plainName } from './practice.js';
 import {
   RANKS,
   BADGES,
@@ -284,6 +284,7 @@ function initResetProgress() {
 // ==================== SECCIÓ 2: MISSIONS ====================
 let currentMissionIdx = 0;
 let missionPractice = null;
+let windowPractice = null;
 
 // Al mòbil cada missió té dues pantalles: «learn» (història) i «practice» (exercici).
 // En pantalles amples es veuen totes dues i el commutador queda amagat per CSS.
@@ -318,7 +319,7 @@ function initMissionSection() {
     window.scrollTo(0, 0);
   });
 
-  missionPractice = new Practice(document.getElementById('mission-practice'), {
+  const handlers = {
     onWin: (m) => {
       sfx.playSuccess();
       launchConfetti(85);
@@ -336,7 +337,9 @@ function initMissionSection() {
       if (currentMissionIdx < MISSIONS.length - 1) openMission(currentMissionIdx + 1);
       else switchTab('arena');
     }
-  });
+  };
+  missionPractice = new Practice(document.getElementById('mission-practice-board'), handlers);
+  windowPractice = new WindowPractice(document.getElementById('mission-practice-window'), handlers);
 
   loadMission(nextMissionIdx());
 }
@@ -382,7 +385,9 @@ function loadMission(idx) {
   document.getElementById('mission-subtitle').textContent = m.subtitle;
   document.getElementById('mission-krip-quote').textContent = `«${m.kripQuote}»`;
   document.getElementById('mission-story-html').innerHTML = m.storyHtml;
-  missionPractice.load(m, idx < MISSIONS.length - 1 ? 'Missió següent →' : 'Ara, els reptes →');
+  document.getElementById('mission-practice-window').hidden = !m.window;
+  document.getElementById('mission-practice-board').hidden = Boolean(m.window);
+  (m.window ? windowPractice : missionPractice).load(m, idx < MISSIONS.length - 1 ? 'Missió següent →' : 'Ara, els reptes →');
 }
 
 // ==================== SECCIÓ 3: LABORATORI DEL MULTIVERS ====================

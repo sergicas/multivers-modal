@@ -411,6 +411,126 @@ export class Practice {
   }
 }
 
+// ==================== LA PRIMERA PRÀCTICA: LA FINESTRA ====================
+// Primer es mira i es respon, després es canvia el temps i es torna a respondre la mateixa pregunta.
+// Cada botó diu què farà quan el toquis, i mai com estan les coses ara.
+export class WindowPractice {
+  constructor(root, { onWin, onNext }) {
+    this.root = root;
+    this.onWin = onWin;
+    root.innerHTML = `
+      <div class="pr-phrase">
+        <img src="assets/img/krip-mascot.webp" alt="" class="pr-krip" />
+        <div class="win-bubble">
+          <span class="pr-lead">En Krip diu:</span>
+          <strong class="pr-sentence"></strong>
+        </div>
+      </div>
+      <div class="win-scene" role="img">
+        <span class="win-sun" aria-hidden="true">☀️</span>
+        <span class="win-cloud" aria-hidden="true">☁️</span>
+        <span class="win-cloud win-cloud-2" aria-hidden="true">☁️</span>
+        <span class="win-rain" aria-hidden="true">${'<i></i>'.repeat(14)}</span>
+      </div>
+      <button type="button" class="btn btn-lg win-weather" data-act="weather" hidden></button>
+      <div class="pr-task" aria-live="polite">
+        <p class="pr-ask"></p>
+        <p class="pr-free-tip" hidden>🔬 Canvia el temps tantes vegades com vulguis, o continua.</p>
+        <details class="pr-symbols" hidden><summary>✏️ Com s'escriu amb símbols?</summary><div class="pr-symbols-body"></div></details>
+      </div>
+      <div class="pr-actions">
+        <button type="button" class="btn btn-lg btn-verdict-yes" data-answer="true">👍 Sí</button>
+        <button type="button" class="btn btn-lg btn-verdict-no" data-answer="false">👎 No</button>
+        <button type="button" class="btn btn-secondary btn-lg" data-act="reset" aria-label="Torna a començar" hidden>↺ Torna a començar</button>
+        <button type="button" class="btn btn-primary btn-lg" data-act="next" hidden></button>
+      </div>`;
+    root.querySelectorAll('[data-answer]').forEach(btn => {
+      btn.addEventListener('click', () => this.answer(btn.dataset.answer === 'true'));
+    });
+    this.act('weather').addEventListener('click', () => this.changeWeather());
+    this.act('reset').addEventListener('click', () => {
+      sfx.playClick();
+      this.load(this.task, this.nextLabel);
+    });
+    this.act('next').addEventListener('click', () => {
+      sfx.playClick();
+      onNext();
+    });
+  }
+
+  $(selector) {
+    return this.root.querySelector(selector);
+  }
+
+  act(name) {
+    return this.$(`[data-act="${name}"]`);
+  }
+
+  load(task, nextLabel) {
+    this.task = task;
+    this.nextLabel = nextLabel;
+    this.raining = false;
+    this.phase = 'sun'; // 'sun' | 'change' | 'rain' | 'won'
+    this.$('.pr-sentence').textContent = `«${task.phrase}»`;
+    this.act('next').textContent = nextLabel;
+    this.$('.pr-symbols').open = false;
+    this.render('Mira la finestra. És veritat?');
+  }
+
+  render(text) {
+    const won = this.phase === 'won';
+    const asking = this.phase === 'sun' || this.phase === 'rain';
+    const scene = this.$('.win-scene');
+    scene.classList.toggle('is-raining', this.raining);
+    scene.setAttribute('aria-label', this.raining ? 'Per la finestra es veu que plou' : 'Per la finestra es veu que fa sol');
+    this.$('.pr-ask').textContent = text;
+    this.$('.pr-task').classList.toggle('is-won', won);
+    this.$('.pr-free-tip').hidden = !won;
+    this.$('.pr-symbols').hidden = !won;
+    this.root.querySelectorAll('[data-answer]').forEach(btn => { btn.hidden = !asking; });
+    this.act('weather').hidden = asking;
+    this.act('weather').textContent = this.raining ? '☀️ Fes que surti el sol' : '🌧️ Fes ploure';
+    this.act('weather').classList.toggle('is-pointed', this.phase === 'change');
+    this.act('reset').hidden = !won;
+    this.act('next').hidden = !won;
+  }
+
+  answer(yes) {
+    if (yes !== this.raining) {
+      sfx.playError();
+      this.render(this.raining
+        ? 'Torna a mirar la finestra: cau aigua! En Krip diu «Plou». És veritat?'
+        : 'Torna a mirar la finestra: fa sol! En Krip diu «Plou». És veritat?');
+      return;
+    }
+    if (!this.raining) {
+      sfx.playToggle(true);
+      this.phase = 'change';
+      this.render('Molt bé! Fa sol, i per això la frase «Plou» és falsa ✗. Ara canvia el temps!');
+      this.act('weather').focus({ preventScroll: true });
+      return;
+    }
+    this.phase = 'won';
+    this.render(this.task.win);
+    this.$('.pr-symbols-body').innerHTML = renderTaskSymbolsHtml(this.task);
+    this.onWin(this.task);
+    this.act('next').focus({ preventScroll: true });
+    this.$('.pr-task').scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' });
+  }
+
+  changeWeather() {
+    this.raining = !this.raining;
+    sfx.playToggle(this.raining);
+    if (this.phase === 'won') {
+      this.render(this.raining ? 'Plou. Ara la frase «Plou» és certa ✓.' : 'Fa sol. Ara la frase «Plou» és falsa ✗.');
+      return;
+    }
+    this.phase = 'rain';
+    this.render('En Krip torna a dir «Plou». I ara, és veritat?');
+    this.$('[data-answer]').focus({ preventScroll: true });
+  }
+}
+
 // ==================== MODE DETECTIU: «TÉ RAÓ EN KRIP?» ====================
 export class DetectivePractice {
   constructor(root, { onWin, onNext }) {

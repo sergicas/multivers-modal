@@ -27,7 +27,7 @@ export const BADGES = [
 // - primer la situació i les paraules; els símbols, al final i només per a qui els vulgui veure;
 // - els noms tècnics, només dins de "Per a curiosos".
 //
-// Com funciona la pràctica (missions i reptes):
+// Com funciona la pràctica (missions i reptes; la missió 0 és diferent, amb una finestra):
 // - "phrase" és la frase que s'ha de fer certa;
 // - getSteps() diu què s'ha de fer. Es mostra només el primer pas pendent, i sempre és una ordre
 //   ("Posa…", "Treu…", "Fes que…"). "help" diu exactament què s'ha de tocar i "point" ho assenyala;
@@ -63,24 +63,8 @@ export const MISSIONS = [
     `,
     phrase: 'Plou.',
     formula: 'p',
-    guided: true,
-    model: {
-      worlds: [
-        { id: 'w1', name: '🏠 Avui', row: 1, props: { p: false }, edit: ['p'] }
-      ],
-      edges: []
-    },
-    getSteps(model, is) {
-      return [
-        {
-          ask: 'Ara no plou. Toca «☀️ No plou» i fes que plogui.',
-          help: 'Toca el botó «☀️ No plou». Canviarà a «🌧️ Plou».',
-          point: [{ world: 'w1', prop: 'p' }],
-          done: is('p')
-        }
-      ];
-    },
-    win: 'Ara plou 🌧️. Per això la frase «Plou» és certa.'
+    window: true, // la fa WindowPractice (practice.js): mirar, respondre i canviar el temps
+    win: 'Sí! Ara plou, i per això la frase «Plou» és certa ✓. La frase és la mateixa: el que ha canviat és el temps.'
   },
   {
     id: 'm1',

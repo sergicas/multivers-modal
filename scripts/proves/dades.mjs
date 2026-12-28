@@ -9,7 +9,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // Tots els estats possibles de cada missió i repte
 let states = 0;
-const tasks = [...D.MISSIONS, ...D.BUILDER_CHALLENGES];
+// La missió de la finestra no té targetes: la juga pantalles.js
+const tasks = [...D.MISSIONS.filter(m => !m.window), ...D.BUILDER_CHALLENGES];
 for (const task of tasks) {
   const taps = [];
   task.model.worlds.forEach(w => (w.edit || []).forEach(prop => taps.push({ world: w.id, prop })));

@@ -37,6 +37,25 @@ const play = (tag, root) => {
   over(`${tag} acabada`, root);
 };
 
+// La primera missió: una resposta equivocada no fa avançar i, amb les bones, s'acaba
+const playWindow = (tag, root) => {
+  const answer = (yes) => $(`${root} [data-answer="${yes}"]`);
+  const weather = $(`${root} [data-act=weather]`);
+  const next = $(`${root} [data-act=next]`);
+  over(tag, root);
+  answer(true).click();
+  if (!weather.hidden) out.push(`${tag}: amb sol, accepta que plou`);
+  answer(false).click();
+  over(`${tag} canvi`, root);
+  if (weather.hidden) { out.push(`${tag}: no es pot fer ploure`); return; }
+  weather.click();
+  answer(false).click();
+  if (!next.hidden) out.push(`${tag}: amb pluja, accepta que no plou`);
+  answer(true).click();
+  if (next.hidden) out.push(`${tag}: no es pot acabar`);
+  over(`${tag} acabada`, root);
+};
+
 for (const scale of ['normal', 'large', 'xlarge']) {
   document.documentElement.setAttribute('data-text-scale', scale);
   $('[data-tab=home]').click();
@@ -47,7 +66,8 @@ for (const scale of ['normal', 'large', 'xlarge']) {
   for (let i = 0; i < missions; i++) {
     $(`[data-step="${i}"]`).click();
     $('#btn-go-practice').click();
-    play(`${scale} missió ${i}`, '#mission-practice');
+    if ($('#mission-practice-window').hidden) play(`${scale} missió ${i}`, '#mission-practice-board');
+    else playWindow(`${scale} missió ${i}`, '#mission-practice-window');
     seen.missions++;
   }
 
