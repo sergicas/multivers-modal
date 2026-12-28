@@ -20,6 +20,7 @@ Aplicació interactiva, visual i gamificada en **català** per **aprendre lògic
 4. **Traductor automàtic a català planer i desglossament pas a pas** de qualsevol fórmula modal (també dins de `□` i `◇`).
 5. **Laboratori amb constructor de frases amb paraules** (més regles T, D, B, 4, Euclidiana 5 i S5), **9 reptes de construir**, **8 casos de detectiu («Té raó en Krip?»)**, **49 preguntes** (amb dibuixos visuals i marcadors separats) i **Grimori amb Guia fàcil i vista d'experts**.
 6. **Adaptada a iPhone** (`mobile/ios/MultiversModal.xcodeproj` amb `WKWebView` offline i selector `Aa` de mida de lletra).
+7. **Sense connexions a tercers:** les lletres (Fredoka, Nunito i JetBrains Mono, llicència OFL) són a `assets/fonts/`. `scripts/build.py` falla si la pàgina torna a carregar res d'internet.
 
 ## 🛠️ Generar i compilar
 

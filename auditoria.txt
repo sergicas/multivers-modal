@@ -49,9 +49,6 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Multivers Modal — L'Aventura dels Mons Possibles</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
@@ -6034,6 +6031,29 @@ export function launchConfetti(intensity = 70) {
 /* ==========================================================================
    Multivers Modal — Tema Clar, Lluminós, Juvenil i Didàctic (Pastel & Crisp)
    ========================================================================== */
+
+/* Les lletres són dins de l'app (assets/fonts, llicència OFL): no es demana res a Google
+   i l'app es veu igual sense connexió. Cada fitxer porta tots els gruixos. */
+@font-face {
+  font-family: 'Fredoka';
+  font-weight: 500 700;
+  font-display: swap;
+  src: url('../assets/fonts/fredoka.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'Nunito';
+  font-weight: 500 800;
+  font-display: swap;
+  src: url('../assets/fonts/nunito.woff2') format('woff2');
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-weight: 600 700;
+  font-display: swap;
+  src: url('../assets/fonts/jetbrains-mono.woff2') format('woff2');
+}
 
 :root {
   --bg-deep: #f4f7ff;

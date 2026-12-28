@@ -3,6 +3,7 @@
 
   python3 scripts/build.py              refà js/bundle.js (cal fer-ho abans de publicar la web)
   python3 scripts/build.py --check      falla si js/bundle.js no està al dia
+                                        o si la pàgina carrega res d'internet
   python3 scripts/build.py --www CARPETA  crea la web completa per a l'app d'iPhone
                                         (Xcode ho fa sol en compilar)
 """
@@ -42,6 +43,23 @@ def bundle_is_current(bundle):
     return BUNDLE.exists() and read(BUNDLE) == bundle
 
 
+def check_files(base, bundle):
+    """Tot el que carrega la pàgina ha de ser un fitxer local que existeixi."""
+    page = read(base / "index.html")
+    refs = re.findall(r'<(?:link|script|img)\b[^>]*?\b(?:src|href)="([^"#?]+)', page)
+    refs += re.findall(r"['\"](assets/[^'\"?#]+)['\"]", bundle)
+    for css in sorted((base / "css").glob("*.css")):
+        for ref in re.findall(r"url\(\s*['\"]?([^'\")?#]+)", read(css)):
+            refs.append(ref if re.match(r"[a-z]+:|//", ref) else f"css/{ref}")
+    for ref in refs:
+        if ref.startswith("data:"):
+            continue
+        if re.match(r"[a-z]+:|//", ref):
+            sys.exit(f"error: la pàgina carrega un fitxer d'internet: {ref}")
+        if not (base / ref).is_file():
+            sys.exit(f"error: falta el fitxer {ref}")
+
+
 def make_www(dest, bundle):
     # Només s'esborra una carpeta anomenada «www», per no buidar-ne cap altra per error.
     if dest.name != "www" or dest.is_symlink():
@@ -54,17 +72,12 @@ def make_www(dest, bundle):
     shutil.copytree(ROOT / "css", dest / "css", ignore=ignore)
     shutil.copytree(ROOT / "assets", dest / "assets", ignore=ignore)
     (dest / "js" / "bundle.js").write_bytes(bundle.encode("utf-8"))
-
-    # Tot fitxer local que demana la pàgina ha de ser a la còpia.
-    refs = re.findall(r'(?:src|href)="([^"#?]+)', read(dest / "index.html"))
-    refs += re.findall(r"['\"](assets/[^'\"?#]+)['\"]", bundle)
-    for ref in refs:
-        if not re.match(r"[a-z]+:|//", ref) and not (dest / ref).is_file():
-            sys.exit(f"error: falta el fitxer {ref}")
+    check_files(dest, bundle)
 
 
 def main(args):
     bundle = make_bundle()
+    check_files(ROOT, bundle)
     if not args:
         BUNDLE.write_bytes(bundle.encode("utf-8"))
         print("js/bundle.js refet")
