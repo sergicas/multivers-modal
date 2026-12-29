@@ -1,4 +1,4 @@
-// Controlador principal de Lògica per jugar
+// Controlador principal de Lògica per a jugar
 import {
   PROP_META,
   parseFormula,

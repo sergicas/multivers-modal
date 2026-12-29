@@ -1,4 +1,4 @@
-# Lògica per jugar (abans «Multivers Modal»): instruccions per als assistents de codi
+# Lògica per a jugar (abans «Multivers Modal»): instruccions per als assistents de codi
 
 Publicar la web és fer `push` a `main`. Abans de fer-ho, sempre:
 

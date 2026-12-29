@@ -1,6 +1,6 @@
 # DOSSIER D'AUDITORIA COMPLETA — LÒGICA PER JUGAR (Lògica Modal des de Zero)
 
-- **Versió:** 29.12.2026 · 73448b
+- **Versió:** 29.12.2026 · f95cae
 - **App en viu:** https://sergicas.github.io/multivers-modal/
 - **Repositori:** https://github.com/sergicas/multivers-modal
 - **Què és:** joc educatiu en català perquè nens i joves aprenguin lògica modal des de zero. Web i app d'iPhone (la mateixa web dins d'un `WKWebView`).
@@ -51,8 +51,8 @@
   <meta name="theme-color" content="#f4f7ff" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <title>Lògica per jugar — L'Aventura dels Mons Possibles</title>
-  <link rel="stylesheet" href="css/styles.css?v=73448b" />
+  <title>Lògica per a jugar — L'Aventura dels Mons Possibles</title>
+  <link rel="stylesheet" href="css/styles.css?v=f95cae" />
 </head>
 <body>
   <!-- Fons espacial animat -->
@@ -64,10 +64,10 @@
 
   <!-- Barra superior de navegació i progrés -->
   <header class="topbar">
-    <button type="button" class="brand" id="brand-home" aria-label="Lògica per jugar: torna a l'inici">
+    <button type="button" class="brand" id="brand-home" aria-label="Lògica per a jugar: torna a l'inici">
       <span class="brand-portal-icon" aria-hidden="true">🌀</span>
       <span>
-        <span class="brand-title">Lògica per jugar</span>
+        <span class="brand-title">Lògica per a jugar</span>
         <span class="brand-sub">Acadèmia de Mons Possibles</span>
       </span>
     </button>
@@ -154,7 +154,7 @@
           </div>
         </div>
       </div>
-      <p class="app-version">Versió del 29.12.2026 · 73448b</p>
+      <p class="app-version">Versió del 29.12.2026 · f95cae</p>
     </section>
 
     <!-- ==================== SECCIÓ 2: AVENTURA (MISSIONS) ==================== -->
@@ -605,7 +605,7 @@
     </div>
   </div>
 
-  <script src="js/bundle.js?v=73448b"></script>
+  <script src="js/bundle.js?v=f95cae"></script>
 </body>
 </html>
 ```
@@ -4592,7 +4592,7 @@ export class MultiverseGraph {
 
 ### Fitxer: `js/app.js`
 ```js
-// Controlador principal de Lògica per jugar
+// Controlador principal de Lògica per a jugar
 import {
   PROP_META,
   parseFormula,
@@ -6033,7 +6033,7 @@ export function launchConfetti(intensity = 70) {
 ### Fitxer: `css/styles.css`
 ```css
 /* ==========================================================================
-   Lògica per jugar — Tema Clar, Lluminós, Juvenil i Didàctic (Pastel & Crisp)
+   Lògica per a jugar — Tema Clar, Lluminós, Juvenil i Didàctic (Pastel & Crisp)
    ========================================================================== */
 
 /* Les lletres són dins de l'app (assets/fonts, llicència OFL): no es demana res a Google

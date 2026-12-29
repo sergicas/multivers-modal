@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools">
     <color name="fons">#F4F7FF</color>
-    <color name="fons_icona">#0F132C</color>
+    <color name="fons_icona">#52AAC2</color>
     <style name="Multivers" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/fons</item>
         <item name="android:statusBarColor">@color/fons</item>

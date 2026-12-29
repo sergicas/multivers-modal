@@ -1,4 +1,4 @@
-# 🚪 Lògica per jugar — Les Portes del Possible
+# 🚪 Lògica per a jugar — Les Portes del Possible
 
 Aplicació interactiva, visual i gamificada en **català** per **aprendre lògica modal des de zero absolut**, pensada per a un públic jove (web + apps per a iPhone, iPad i Android).
 

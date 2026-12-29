@@ -4156,7 +4156,7 @@ const LAB_PRESETS = [
 
 
 // ===== js/app.js =====
-// Controlador principal de Lògica per jugar
+// Controlador principal de Lògica per a jugar
 
 // ==================== ESTAT DEL JUGADOR (LocalStorage) ====================
 const STORAGE_KEY = 'multivers_modal_save_v1';
