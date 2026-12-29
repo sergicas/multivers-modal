@@ -1,6 +1,6 @@
 # DOSSIER D'AUDITORIA COMPLETA — LÒGICA PER JUGAR (Lògica Modal des de Zero)
 
-- **Versió:** 29.12.2026 · c74094
+- **Versió:** 29.12.2026 · 2cc69e
 - **App en viu:** https://sergicas.github.io/multivers-modal/
 - **Repositori:** https://github.com/sergicas/multivers-modal
 - **Què és:** joc educatiu en català perquè nens i joves aprenguin lògica modal des de zero. Web i app d'iPhone (la mateixa web dins d'un `WKWebView`).
@@ -52,7 +52,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Lògica per a jugar — L'Aventura dels Mons Possibles</title>
-  <link rel="stylesheet" href="css/styles.css?v=c74094" />
+  <link rel="stylesheet" href="css/styles.css?v=2cc69e" />
 </head>
 <body>
   <!-- Fons espacial animat -->
@@ -147,14 +147,14 @@
           <button type="button" class="btn btn-secondary btn-reset-trigger" id="btn-reset-ask">🔄 Reinicia el progrés</button>
         </div>
         <div id="reset-progress-confirm" class="reset-progress-row reset-confirm-state hidden" role="alert">
-          <span>⚠️ S'esborraran les missions fetes, les medalles i els punts XP. Segur que vols començar de zero?</span>
+          <span>⚠️ S'esborrarà tot el progrés: missions, reptes, detectius, medalles, punts i rècords. Segur que vols començar de zero?</span>
           <div class="reset-confirm-btns">
             <button type="button" class="btn btn-danger" id="btn-reset-confirm">🗑️ Sí, esborra-ho tot</button>
             <button type="button" class="btn btn-secondary" id="btn-reset-cancel">Cancel·la</button>
           </div>
         </div>
       </div>
-      <p class="app-version">Versió del 29.12.2026 · c74094</p>
+      <p class="app-version">Versió del 29.12.2026 · 2cc69e</p>
     </section>
 
     <!-- ==================== SECCIÓ 2: AVENTURA (MISSIONS) ==================== -->
@@ -608,7 +608,7 @@
     </div>
   </div>
 
-  <script src="js/bundle.js?v=c74094"></script>
+  <script src="js/bundle.js?v=2cc69e"></script>
 </body>
 </html>
 ```
@@ -2838,7 +2838,7 @@ export const BUILDER_CHALLENGES = [
       return [{
         ask: none
           ? 'Ara no hi porta cap ruta! Torna a posar una fletxa.'
-          : 'Ara les dues rutes porten a la festa. Fes que només hi porti una.',
+          : 'Ara les dues rutes porten a la festa. Fes que només n\'hi porti una.',
         help: none
           ? 'Toca «➕ Posa» sota la Ruta A o sota la Ruta B. Només en una!'
           : 'Toca «✂️ Treu» sota la Ruta A o sota la Ruta B. Tria la que vulguis!',
@@ -3774,6 +3774,7 @@ export const LAB_PRESETS = [
   },
   {
     id: 'vacuous',
+    focus: 'w2',
     name: '🛑 Targeta sense sortida (cap fletxa · Veritat Vàcua)',
     formula: '□p ∧ ¬◇p',
     model: {
@@ -4767,10 +4768,15 @@ function loadState() {
   return emptyState();
 }
 
+let saveWarned = false;
 function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch (_) {}
+  } catch (_) {
+    if (saveWarned) return;
+    saveWarned = true;
+    showToast('⚠️', 'NO ES POT DESAR', 'En aquest dispositiu el progrés es perdrà quan tanquis l\'app.');
+  }
 }
 
 function getCurrentRank(xp) {
@@ -4868,7 +4874,8 @@ function nextMissionIdx() {
 
 // Selector de mida de lletra (Normal -> Gran -> Extra Gran)
 const TEXT_SCALES = ['normal', 'large', 'xlarge'];
-let currentTextScale = localStorage.getItem('mm_text_scale') || 'normal';
+let currentTextScale = 'normal';
+try { currentTextScale = localStorage.getItem('mm_text_scale') || 'normal'; } catch (_) {}
 function applyTextScale(scale) {
   document.documentElement.setAttribute('data-text-scale', scale);
   const btn = document.getElementById('btn-text-size');
@@ -4882,7 +4889,7 @@ document.getElementById('btn-text-size')?.addEventListener('click', () => {
   sfx.playClick();
   const nextIdx = (TEXT_SCALES.indexOf(currentTextScale) + 1) % TEXT_SCALES.length;
   currentTextScale = TEXT_SCALES[nextIdx];
-  localStorage.setItem('mm_text_scale', currentTextScale);
+  try { localStorage.setItem('mm_text_scale', currentTextScale); } catch (_) {}
   applyTextScale(currentTextScale);
   labGraph.refreshLayout();
 });
@@ -5197,6 +5204,8 @@ function initLabSection() {
     if (!p) return;
     sfx.playPortal(true);
     document.getElementById('lab-formula-input').value = p.formula;
+    // Cada exemple s'obre a la targeta on passa el que anuncia.
+    labGraph.selectedWorldId = p.focus || p.model.worlds[0].id;
     labGraph.setModel(p.model);
     refreshLabEvaluation();
     presetSelect.value = '';
@@ -5445,7 +5454,7 @@ function renderFramePropertiesPanel() {
       const added = enforceFrameProperty(labGraph.model, btn.dataset.enforce);
       sfx.playPortal(true);
       if (added > 0) {
-        showToast('➡️', 'REGLA APLICADA', `S'han afegit ${added} fletxes noves automàticament!`);
+        showToast('➡️', 'REGLA APLICADA', added === 1 ? "S'ha afegit 1 fletxa nova automàticament!" : `S'han afegit ${added} fletxes noves automàticament!`);
       }
       refreshLabEvaluation(true);
       container.querySelector(`[data-prop="${btn.dataset.enforce}"]`).focus(); // el botó ja no hi és
@@ -5688,6 +5697,8 @@ function startQuiz(timed) {
     document.getElementById('quiz-timer').textContent = '60s';
     timerBar.style.width = '100%';
     quizState.timerId = setInterval(() => {
+      // El rellotge s'atura mentre no es veu el qüestionari.
+      if (document.hidden || !document.getElementById('quiz-timer').offsetParent) return;
       quizState.timeLeft--;
       document.getElementById('quiz-timer').textContent = `${quizState.timeLeft}s`;
       timerBar.style.width = `${Math.max(0, (quizState.timeLeft / 60) * 100)}%`;
@@ -5890,12 +5901,12 @@ function renderZeroSimulator() {
   const isExperts = grimoireMode === 'experts';
   btnP.className = `zero-switch-btn ${zeroP ? 'on' : 'off'}`;
   btnP.innerHTML = zeroP
-    ? `🌧️ ${isExperts ? 'p (Plou)' : 'Plou'}: <strong>SÍ (✓)</strong>`
-    : `☀️ ${isExperts ? 'p (Plou)' : 'No plou'}: <strong>NO (✗)</strong>`;
+    ? (isExperts ? '🌧️ p (Plou): <strong>SÍ (✓)</strong>' : '🌧️ <strong>Plou</strong>')
+    : (isExperts ? '☀️ p (Plou): <strong>NO (✗)</strong>' : '☀️ <strong>No plou</strong>');
   btnQ.className = `zero-switch-btn ${zeroQ ? 'on' : 'off'}`;
   btnQ.innerHTML = zeroQ
-    ? `☂️ ${isExperts ? 'q (Paraigua)' : 'Amb paraigua'}: <strong>SÍ (✓)</strong>`
-    : `🚫 ${isExperts ? 'q (Paraigua)' : 'Sense paraigua'}: <strong>NO (✗)</strong>`;
+    ? (isExperts ? '☂️ q (Paraigua): <strong>SÍ (✓)</strong>' : '☂️ <strong>Amb paraigua</strong>')
+    : (isExperts ? '🚫 q (Paraigua): <strong>NO (✗)</strong>' : '🚫 <strong>Sense paraigua</strong>');
 
   const cards = [
     {
@@ -5960,7 +5971,8 @@ initZeroSimulator();
 class SoundFX {
   constructor() {
     this.ctx = null;
-    this.enabled = localStorage.getItem('mm_sound') !== 'off';
+    this.enabled = true;
+    try { this.enabled = localStorage.getItem('mm_sound') !== 'off'; } catch (_) {}
   }
 
   init() {
@@ -5977,7 +5989,7 @@ class SoundFX {
 
   toggle() {
     this.enabled = !this.enabled;
-    localStorage.setItem('mm_sound', this.enabled ? 'on' : 'off');
+    try { localStorage.setItem('mm_sound', this.enabled ? 'on' : 'off'); } catch (_) {}
     if (this.enabled) this.playClick();
     return this.enabled;
   }

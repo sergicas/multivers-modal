@@ -809,7 +809,7 @@ export const BUILDER_CHALLENGES = [
       return [{
         ask: none
           ? 'Ara no hi porta cap ruta! Torna a posar una fletxa.'
-          : 'Ara les dues rutes porten a la festa. Fes que només hi porti una.',
+          : 'Ara les dues rutes porten a la festa. Fes que només n\'hi porti una.',
         help: none
           ? 'Toca «➕ Posa» sota la Ruta A o sota la Ruta B. Només en una!'
           : 'Toca «✂️ Treu» sota la Ruta A o sota la Ruta B. Tria la que vulguis!',
@@ -1745,6 +1745,7 @@ export const LAB_PRESETS = [
   },
   {
     id: 'vacuous',
+    focus: 'w2',
     name: '🛑 Targeta sense sortida (cap fletxa · Veritat Vàcua)',
     formula: '□p ∧ ¬◇p',
     model: {

@@ -3,7 +3,8 @@
 class SoundFX {
   constructor() {
     this.ctx = null;
-    this.enabled = localStorage.getItem('mm_sound') !== 'off';
+    this.enabled = true;
+    try { this.enabled = localStorage.getItem('mm_sound') !== 'off'; } catch (_) {}
   }
 
   init() {
@@ -20,7 +21,7 @@ class SoundFX {
 
   toggle() {
     this.enabled = !this.enabled;
-    localStorage.setItem('mm_sound', this.enabled ? 'on' : 'off');
+    try { localStorage.setItem('mm_sound', this.enabled ? 'on' : 'off'); } catch (_) {}
     if (this.enabled) this.playClick();
     return this.enabled;
   }
