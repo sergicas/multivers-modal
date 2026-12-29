@@ -156,6 +156,7 @@ export class PracticeBoard {
 
   actionHtml(world, prop) {
     if (this.locked || !world.edit?.includes(prop)) return '';
+    if (this.offer && !this.offer.some(pt => pt.world === world.id && pt.prop === prop)) return '';
     const [icon, text] = ACTIONS[prop][Boolean(world.props[prop])];
     const pointed = this.points.some(pt => pt.world === world.id && pt.prop === prop);
     return `<button type="button" class="pr-toggle ${pointed ? 'is-pointed' : ''}"
@@ -179,7 +180,7 @@ export class PracticeBoard {
 
     return `
       <div class="pr-card ${world.row > 1 ? 'is-below' : ''} ${this.hasButtonAbove(world.row) ? 'has-button-above' : ''} ${isPicked ? 'is-picked-ok' : ''} ${canPick ? 'is-pickable' : ''}" data-card="${world.id}"
-        style="grid-row:${world.row};grid-column:${world.col || '1 / -1'}">
+        style="grid-row:${world.row};grid-column:${this.only ? '1 / -1' : world.col || '1 / -1'}">
         <div class="pr-card-name">${world.name}</div>
         ${this.sceneHtml(world, props)}
         ${actions ? `<div class="pr-card-actions">${actions}</div>` : ''}
@@ -213,13 +214,15 @@ export class PracticeBoard {
   render(is = () => false) {
     if (!this.model) return;
     const focused = this.container.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
+    // Quan es fa dia per dia, només es veu la finestra d'aquell dia
+    const shown = this.model.worlds.filter(w => !this.only || w.id === this.only);
     const singleColWithSide = this.hasSideArrow() && !this.model.worlds.some(w => w.col);
     this.container.classList.toggle('has-side-arrow', singleColWithSide);
-    this.container.classList.toggle('is-solo', this.model.worlds.length === 1);
+    this.container.classList.toggle('is-solo', shown.length === 1);
     this.container.classList.toggle('is-tall', this.model.worlds.some(w => w.row > 2));
     this.container.innerHTML = `
       <svg class="pr-arrows" aria-hidden="true"></svg>
-      ${this.model.worlds.map(w => this.cardHtml(w, is)).join('')}
+      ${shown.map(w => this.cardHtml(w, is)).join('')}
       ${this.arrowsText()}
       ${this.arrows().map(a => this.arrowButtonHtml(a)).join('')}`;
     this.drawArrows();
@@ -306,6 +309,7 @@ function placeQuestion(root) {
 
 // ==================== LA PRÀCTICA DE CONSTRUIR (MISSIONS I REPTES) ====================
 // El mateix camí que a la finestra: mirar i respondre, fer que sigui veritat i tornar a respondre.
+// Si la frase s'ha de fer certa en més d'un dia (task.oneByOne), el camí es fa amb una finestra cada vegada.
 export class Practice {
   // onWin(task): s'ha acabat per primer cop. onNext(): toca el botó de continuar.
   constructor(root, { onWin, onNext }) {
@@ -330,6 +334,7 @@ export class Practice {
         <button type="button" class="btn btn-lg btn-verdict-no" data-answer="false">👎 No</button>
         <button type="button" class="btn btn-secondary btn-lg" data-act="reset" aria-label="Torna a començar">↺ Torna a començar</button>
         <button type="button" class="btn btn-help btn-lg" data-act="help">💡 Ajuda'm</button>
+        <button type="button" class="btn btn-primary btn-lg" data-act="day" hidden></button>
         <button type="button" class="btn btn-primary btn-lg" data-act="next" hidden></button>
       </div>`;
     this.board = new PracticeBoard(root.querySelector('.pr-board'), () => this.refresh());
@@ -343,6 +348,10 @@ export class Practice {
     this.act('help').addEventListener('click', () => {
       sfx.playClick();
       this.showHelp();
+    });
+    this.act('day').addEventListener('click', () => {
+      sfx.playClick();
+      this.showDay(this.day + 1);
     });
     this.act('next').addEventListener('click', () => {
       sfx.playClick();
@@ -358,16 +367,44 @@ export class Practice {
     return this.$(`[data-act="${name}"]`);
   }
 
+  // La targeta del dia que s'està fent, o null si la pràctica no va dia per dia
+  get dayId() {
+    return this.task.oneByOne ? this.task.checkAt[this.day] : null;
+  }
+
+  dayName(index = this.day) {
+    const id = this.task.checkAt[index];
+    return plainName(this.task.model.worlds.find(w => w.id === id)).toLowerCase();
+  }
+
+  showDay(day) {
+    this.day = day;
+    this.phase = 'look';
+    this.board.only = this.dayId;
+    this.render(`Mira ${this.dayName()}. És veritat?`);
+    placeQuestion(this.root);
+    this.reveal('.pr-phrase');
+  }
+
+  // El pas que toca ara: a les pràctiques dia per dia, el d'aquell dia
+  pendingStep() {
+    const steps = this.steps();
+    if (this.dayId) return steps[this.day].done ? undefined : steps[this.day];
+    return steps.find(s => !s.done);
+  }
+
   load(task, nextLabel) {
     this.task = task;
     this.nextLabel = nextLabel;
-    this.phase = 'look'; // 'look' | 'change' | 'check' | 'won'
+    this.phase = 'look'; // 'look' | 'change' | 'check' | 'day-done' | 'won'
+    this.day = 0;
     this.board.load(task);
+    this.board.only = this.dayId;
     this.$('.pr-sentence').textContent = `«${task.phrase}»`;
     this.act('next').textContent = nextLabel;
     this.$('.pr-symbols').hidden = true;
     this.$('.pr-symbols').open = false;
-    this.render('Mira el dibuix. És veritat?');
+    this.render(this.dayId ? `Mira ${this.dayName()}. És veritat?` : 'Mira el dibuix. És veritat?');
     placeQuestion(this.root);
   }
 
@@ -387,8 +424,9 @@ export class Practice {
   render(text) {
     const { phase } = this;
     const asking = phase === 'look' || phase === 'check';
-    // Mentre es pregunta, el dibuix només es mira
-    this.board.locked = asking;
+    // Mentre es pregunta, el dibuix només es mira. Dia per dia, a cada ordre només hi ha el seu botó.
+    this.board.locked = asking || phase === 'day-done' || (phase === 'won' && Boolean(this.task.oneByOne));
+    this.board.offer = this.task.oneByOne && phase === 'change' ? this.step.point : null;
     this.board.points = phase === 'change' && this.task.guided ? this.step.point : [];
     this.draw();
     this.$('.pr-ask').textContent = text;
@@ -398,28 +436,42 @@ export class Practice {
     this.act('help').hidden = phase !== 'change' || Boolean(this.task.guided);
     this.act('reset').hidden = phase !== 'won' && (phase !== 'change' || Boolean(this.task.guided));
     this.act('next').hidden = phase !== 'won';
+    this.act('day').hidden = phase !== 'day-done';
+    if (phase === 'day-done') this.act('day').textContent = `📅 Ara, ${this.dayName(this.day + 1)} →`;
   }
 
   answer(yes) {
+    const day = this.task.oneByOne?.[this.dayId];
     if (this.phase === 'look') {
       if (yes) {
         sfx.playError();
-        this.render(`Torna a mirar! ${this.task.look} És veritat?`);
+        this.render(`Torna a mirar! ${day?.look ?? this.task.look} És veritat?`);
         return;
       }
       sfx.playToggle(true);
       this.phase = 'change';
-      this.step = this.steps().find(s => !s.done);
+      this.step = this.pendingStep();
       this.render(`Molt bé, no és veritat! ${this.step.ask}`);
       this.reveal('.pr-task');
     } else if (this.phase === 'check') {
       if (!yes) {
         sfx.playError();
-        this.render('Torna a mirar el dibuix: ara sí que passa el que diu en Krip. És veritat?');
+        this.render(day?.still ?? 'Torna a mirar el dibuix: ara sí que passa el que diu en Krip. És veritat?');
+        return;
+      }
+      if (this.dayId && this.day < this.task.checkAt.length - 1) {
+        sfx.playToggle(true);
+        this.phase = 'day-done';
+        this.render(day.yes);
+        this.act('day').focus({ preventScroll: true });
+        this.reveal('[data-act="day"]');
         return;
       }
       this.phase = 'won';
+      // Al final es veuen tots els dies junts
+      this.board.only = null;
       this.render(this.task.win);
+      placeQuestion(this.root);
       this.$('.pr-symbols').hidden = false;
       this.$('.pr-symbols-body').innerHTML = renderTaskSymbolsHtml(this.task);
       this.onWin(this.task);
@@ -430,7 +482,7 @@ export class Practice {
 
   // S'ha tocat un botó del dibuix
   refresh() {
-    const pending = this.steps().find(s => !s.done);
+    const pending = this.pendingStep();
     if (this.phase === 'won') {
       // Ja ha guanyat i ara experimenta lliurement
       this.render(pending ? 'Ara ja no és veritat ✗. Desfés el canvi o continua.' : 'Ara és veritat ✓.');
@@ -439,7 +491,7 @@ export class Practice {
       this.render(pending.ask);
     } else {
       this.phase = 'check';
-      this.render('Mira el dibuix ara. És veritat?');
+      this.render(this.dayId ? `Mira ${this.dayName()} ara. És veritat?` : 'Mira el dibuix ara. És veritat?');
       this.$('[data-answer]').focus({ preventScroll: true });
       this.reveal('.pr-task');
     }

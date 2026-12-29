@@ -143,7 +143,6 @@ export const MISSIONS = [
       </div>
       ${curious('La paraula O s\'escriu amb un signe que sembla una ve baixa: <code>∨</code>. Així, <code>p ∨ r</code> vol dir «Plou o hi ha festa» (o totes dues coses!).')}
     `,
-    look: 'No plou i no hi ha festa, ni dissabte ni diumenge.',
     phrase: 'Plou o hi ha festa.',
     formula: 'p ∨ r',
     pieces: [
@@ -151,6 +150,10 @@ export const MISSIONS = [
       ['∨ r', 'o hi ha festa']
     ],
     checkAt: ['w1', 'w2'],
+    oneByOne: {
+      w1: { look: 'Dissabte no plou i no hi ha festa.', yes: 'Sí, és veritat! Amb la festa n\'hi ha prou.' },
+      w2: { look: 'Diumenge no plou i no hi ha festa.' }
+    },
     guided: true,
     model: {
       worlds: [
@@ -159,24 +162,21 @@ export const MISSIONS = [
       ],
       edges: []
     },
-    cardNote: (world, is) => is('p ∨ r', world.id)
-      ? { ok: true, text: 'Certa' }
-      : { ok: false, text: 'Falsa' },
     getSteps(model, is) {
       return [
         {
-          ask: 'Dissabte: fes festa!',
+          ask: 'Ara fes que ho sigui: fes festa!',
           point: [{ world: 'w1', prop: 'r' }],
           done: is('p ∨ r', 'w1')
         },
         {
-          ask: 'Diumenge: tria pluja o festa.',
-          point: [{ world: 'w2', prop: 'p' }, { world: 'w2', prop: 'r' }],
+          ask: 'Ara fes que ho sigui: fes ploure!',
+          point: [{ world: 'w2', prop: 'p' }],
           done: is('p ∨ r', 'w2')
         }
       ];
     },
-    win: 'Fantàstic! Amb una de les dues coses, la frase ja és certa. I si diumenge passen totes dues? Prova-ho: també ho és!'
+    win: 'Molt bé! Dissabte hi ha festa i diumenge plou. Amb la paraula O, amb una cosa n\'hi ha prou. I amb totes dues, també!'
   },
   {
     id: 'm2',
@@ -201,7 +201,6 @@ export const MISSIONS = [
       </div>
       ${curious('«Si plou, porto paraigua» s\'escriu <code>p → q</code>. Aquest signe <code>→</code> vol dir «si… aleshores…». No és com les fletxes entre targetes que veuràs a la missió 4.')}
     `,
-    look: 'Plou i no portes paraigua: la promesa s\'ha trencat.',
     phrase: 'Si plou, porto paraigua.',
     formula: 'p → q',
     pieces: [
@@ -210,6 +209,10 @@ export const MISSIONS = [
     ],
     means: { q: 'porto paraigua' },
     checkAt: ['w1', 'w2'],
+    oneByOne: {
+      w1: { look: 'Dilluns plou i no portes paraigua: la promesa s\'ha trencat.', yes: 'Sí, és veritat! Plou i portes paraigua: has complert la promesa.' },
+      w2: { look: 'Dimarts plou i no portes paraigua: la promesa s\'ha trencat.', still: 'Torna a mirar! Dimarts no plou: la promesa no s\'ha trencat. És veritat?' }
+    },
     guided: true,
     model: {
       worlds: [
@@ -218,24 +221,21 @@ export const MISSIONS = [
       ],
       edges: []
     },
-    cardNote: (world, is) => is('p → q', world.id)
-      ? { ok: true, text: 'No trencada' }
-      : { ok: false, text: 'Trencada' },
     getSteps(model, is) {
       return [
         {
-          ask: 'Dilluns plou: posa el paraigua.',
+          ask: 'Ara fes que ho sigui: posa el paraigua!',
           point: [{ world: 'w1', prop: 'q' }],
           done: is('q', 'w1')
         },
         {
-          ask: 'Dimarts: fes que surti el sol.',
+          ask: 'Ara fes que ho sigui: fes sol!',
           point: [{ world: 'w2', prop: 'p' }],
           done: is('¬p', 'w2')
         }
       ];
     },
-    win: 'Dilluns plou i portes paraigua: has complert la promesa. Dimarts no plou: tampoc no l\'has trencat. La frase és certa tots dos dies.'
+    win: 'Dilluns plou i portes paraigua: has complert la promesa. Dimarts no plou: tampoc no l\'has trencat. És veritat tots dos dies.'
   },
   {
     id: 'm3',

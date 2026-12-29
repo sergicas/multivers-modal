@@ -38,7 +38,8 @@ for (const task of tasks) {
     for (; n < 12; n++) {
       const step = task.getSteps(model, is(model)).find(x => !x.done);
       if (!step) break;
-      if (!step.ask?.trim() || !task.look?.trim() || !step.point?.length) { bad(task.id, `estat ${s}: falta l'ordre, el perquè o què assenyalar`); n = 12; break; }
+      const looks = task.oneByOne ? task.checkAt.every(w => task.oneByOne[w]?.look?.trim()) : Boolean(task.look?.trim());
+      if (!step.ask?.trim() || !looks || !step.point?.length) { bad(task.id, `estat ${s}: falta l'ordre, el perquè o què assenyalar`); n = 12; break; }
       if (step.point.some(p => !taps.some(t => same(t, p)))) { bad(task.id, 'assenyala una cosa que no es pot tocar', JSON.stringify(step.point)); n = 12; break; }
       tap(model, step.point[0]);
     }

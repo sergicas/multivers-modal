@@ -33,12 +33,22 @@ const play = (tag, root) => {
   answer(true).click();
   if ($(`${root} [data-prop], ${root} [data-from]`)) out.push(`${tag}: accepta que ja és veritat`);
   answer(false).click();
+  const day = $(`${root} [data-act=day]`);
   for (let n = 0; next.hidden; n++) {
     over(`${tag} pas`, root);
+    if (day && !day.hidden) {
+      // Un altre dia: es torna a mirar, i tampoc no es pot dir que ja és veritat
+      day.click();
+      answer(true).click();
+      if ($(`${root} [data-prop]`)) out.push(`${tag}: accepta que ja és veritat el segon dia`);
+      answer(false).click();
+      continue;
+    }
     if (!answer(true).hidden) {
       answer(false).click();
       if (!next.hidden) out.push(`${tag}: s'acaba responent que no`);
       answer(true).click();
+      if (day && !day.hidden) continue;
       if (next.hidden) { out.push(`${tag}: no es pot acabar`); return; }
       break;
     }
