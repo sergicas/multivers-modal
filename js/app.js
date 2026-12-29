@@ -1,4 +1,4 @@
-// Controlador principal de Multivers Modal
+// Controlador principal de Lògica per jugar
 import {
   PROP_META,
   parseFormula,
