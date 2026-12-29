@@ -631,7 +631,7 @@ export function checkFrameProperties(model) {
   const systems = ['K'];
   if (serial) systems.push('D');
   if (reflexive) systems.push('T');
-  if (euclidean && !(reflexive && symmetric && transitive)) systems.push('K5');
+  if (euclidean) systems.push('K5');
   if (reflexive && symmetric) systems.push('B');
   if (reflexive && transitive) systems.push('S4');
   if (reflexive && symmetric && transitive) systems.push('S5');

@@ -1,6 +1,6 @@
 # DOSSIER D'AUDITORIA COMPLETA — LÒGICA PER JUGAR (Lògica Modal des de Zero)
 
-- **Versió:** 29.12.2026 · 89de36
+- **Versió:** 29.12.2026 · c74094
 - **App en viu:** https://sergicas.github.io/multivers-modal/
 - **Repositori:** https://github.com/sergicas/multivers-modal
 - **Què és:** joc educatiu en català perquè nens i joves aprenguin lògica modal des de zero. Web i app d'iPhone (la mateixa web dins d'un `WKWebView`).
@@ -52,7 +52,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Lògica per a jugar — L'Aventura dels Mons Possibles</title>
-  <link rel="stylesheet" href="css/styles.css?v=89de36" />
+  <link rel="stylesheet" href="css/styles.css?v=c74094" />
 </head>
 <body>
   <!-- Fons espacial animat -->
@@ -154,7 +154,7 @@
           </div>
         </div>
       </div>
-      <p class="app-version">Versió del 29.12.2026 · 89de36</p>
+      <p class="app-version">Versió del 29.12.2026 · c74094</p>
     </section>
 
     <!-- ==================== SECCIÓ 2: AVENTURA (MISSIONS) ==================== -->
@@ -561,7 +561,7 @@
                   </tr>
                   <tr>
                     <td><strong>S5</strong></td>
-                    <td><code>◇□p → p</code> i <code>◇p → □◇p</code></td>
+                    <td><code>□p → p</code> i <code>◇p → □◇p</code></td>
                     <td><strong>Equivalència</strong> (reflexiva, simètrica i transitiva)</td>
                     <td>Cada grup connectat veu exactament les mateixes possibilitats.</td>
                   </tr>
@@ -608,7 +608,7 @@
     </div>
   </div>
 
-  <script src="js/bundle.js?v=89de36"></script>
+  <script src="js/bundle.js?v=c74094"></script>
 </body>
 </html>
 ```
@@ -1249,7 +1249,7 @@ export function checkFrameProperties(model) {
   const systems = ['K'];
   if (serial) systems.push('D');
   if (reflexive) systems.push('T');
-  if (euclidean && !(reflexive && symmetric && transitive)) systems.push('K5');
+  if (euclidean) systems.push('K5');
   if (reflexive && symmetric) systems.push('B');
   if (reflexive && transitive) systems.push('S4');
   if (reflexive && symmetric && transitive) systems.push('S5');
@@ -3285,7 +3285,7 @@ export const EASY_QUIZ_BANK = [
   },
   {
     id: 'k11',
-    q: 'Surten tres fletxes. A quantes targetes hi ha d\'haver festa perquè en PUGUI haver?',
+    q: 'Surten tres fletxes. A quantes targetes hi ha d\'haver festa perquè n\'hi PUGUI haver?',
     options: ['Amb una n\'hi ha prou.', 'A dues, com a mínim.', 'A totes tres.'],
     correct: 0,
     explain: '«Pot passar» en té prou amb una targeta.'
@@ -5425,7 +5425,7 @@ function renderFramePropertiesPanel() {
     { key: 'serial', name: 'Serial (D)', desc: 'De cada targeta surt com a mínim 1 fletxa', ok: props.serial },
     { key: 'symmetric', name: 'Simètrica (B)', desc: 'Totes les fletxes són d\'anada i tornada', ok: props.symmetric },
     { key: 'transitive', name: 'Transitiva (4)', desc: 'Si vas d\'A a B i de B a C, hi ha drecera d\'A a C', ok: props.transitive },
-    { key: 'euclidean', name: 'Euclidiana (5)', desc: 'Si d\'una targeta vas a dues, es connecten entre si', ok: props.euclidean },
+    { key: 'euclidean', name: 'Euclidiana (5)', desc: 'Si d\'una targeta vas a dues, de cadascuna pots anar a l\'altra (les dues poden ser la mateixa)', ok: props.euclidean },
     { key: 's5', name: 'Equivalència (S5)', desc: 'Reflexiva, simètrica i transitiva alhora', ok: props.reflexive && props.symmetric && props.transitive }
   ];
 

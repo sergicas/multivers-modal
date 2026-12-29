@@ -1256,7 +1256,7 @@ export const EASY_QUIZ_BANK = [
   },
   {
     id: 'k11',
-    q: 'Surten tres fletxes. A quantes targetes hi ha d\'haver festa perquè en PUGUI haver?',
+    q: 'Surten tres fletxes. A quantes targetes hi ha d\'haver festa perquè n\'hi PUGUI haver?',
     options: ['Amb una n\'hi ha prou.', 'A dues, com a mínim.', 'A totes tres.'],
     correct: 0,
     explain: '«Pot passar» en té prou amb una targeta.'
