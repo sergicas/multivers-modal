@@ -885,22 +885,6 @@ code {
   margin-right: 6px;
 }
 
-.pr-status {
-  display: inline-block;
-  padding: 1px 9px;
-  border-radius: 999px;
-  background: #ffe4e6;
-  color: #9f1239;
-  font-size: 0.8rem;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-.pr-status.is-ok {
-  background: #bbf7d0;
-  color: #14532d;
-}
-
 .pr-task {
   padding: 10px 14px;
   border-radius: 14px;
@@ -909,19 +893,13 @@ code {
   scroll-margin: 12px;
 }
 
+.pr-board + .pr-actions {
+  margin-top: 4px;
+}
+
 .pr-task.is-won {
   background: #dcfce7;
   border-color: #16a34a;
-}
-
-.pr-count {
-  font-size: 0.85rem;
-  font-weight: 800;
-  color: #854d0e;
-}
-
-.is-won .pr-count {
-  color: #14532d;
 }
 
 .pr-ask {
@@ -1001,6 +979,10 @@ code {
 }
 
 .win-bubble .pr-sentence {
+  font-size: 1.25rem;
+}
+
+#mission-practice-window .pr-sentence {
   font-size: 1.5rem;
 }
 
@@ -1101,11 +1083,6 @@ code {
 }
 
 /* Mode Detectiu «Té raó en Krip?» */
-.pr-detective-badge {
-  background: #e0e7ff;
-  color: #3730a3;
-}
-
 .btn-verdict-yes {
   background: #dcfce7;
   color: #14532d;
@@ -1127,8 +1104,11 @@ code {
 
 /* Quan cal triar una targeta, es pot tocar tota */
 .pr-card.is-pickable {
-  border-color: #ca8a04;
   cursor: pointer;
+}
+
+.pr-card.is-pickable .pr-scene {
+  outline: 4px solid #eab308;
 }
 
 .pr-pick-btn {
@@ -1143,9 +1123,8 @@ code {
   color: #9f1239;
 }
 
-.pr-card.is-picked-ok {
-  border-color: #16a34a;
-  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.25);
+.pr-card.is-picked-ok .pr-scene {
+  outline: 5px solid #16a34a;
 }
 
 /* Dibuix visual dins de les preguntes del Quiz */
@@ -1183,11 +1162,10 @@ code {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 0 7px 8px;
-  border-radius: 16px;
-  border: 2px solid #818cf8;
-  background: #fefce8;
-  box-shadow: 0 3px 10px rgba(79, 70, 229, 0.12);
+}
+
+.pr-board.is-solo .pr-card {
+  max-width: 440px;
 }
 
 .pr-card.is-below {
@@ -1198,14 +1176,10 @@ code {
   margin-top: 78px;
 }
 
-.pr-card.is-rainy {
-  background: #dbeafe;
-}
-
 .pr-card-name {
-  margin: 0 -7px;
-  padding: 3px 6px;
-  border-radius: 13px 13px 0 0;
+  align-self: center;
+  padding: 2px 12px;
+  border-radius: 999px;
   background: #4f46e5;
   color: #ffffff;
   font-weight: 800;
@@ -1213,24 +1187,145 @@ code {
   text-align: center;
 }
 
-.pr-row {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 34px;
-  font-family: var(--font-body);
-  font-size: 0.88rem;
+/* Cada targeta és una finestra, com la de la primera pràctica */
+.win-scene.pr-scene {
+  width: 100%;
+  height: 112px;
+  margin: 0;
+  border-width: 7px;
+  border-radius: 12px;
+  isolation: isolate;
+}
+
+.pr-board.is-solo .pr-scene {
+  height: 210px;
+  border-width: 10px;
+}
+
+.pr-scene::after {
+  z-index: -1;
+}
+
+.pr-scene .win-sun,
+.pr-scene .win-cloud {
+  top: 4px;
+  font-size: 2.2rem;
+}
+
+.pr-board.is-solo .pr-scene .win-sun,
+.pr-board.is-solo .pr-scene .win-cloud {
+  top: 8px;
+  font-size: 4rem;
+}
+
+/* Tres files de finestres: més baixes, perquè se'n vegin les fletxes d'una sola ullada */
+.pr-board.is-tall .pr-scene {
+  height: 76px;
+}
+
+.pr-board.is-tall .pr-scene .win-sun,
+.pr-board.is-tall .pr-scene .win-cloud {
+  font-size: 1.5rem;
+}
+
+.pr-board.is-tall .sc-thing {
+  font-size: 1.6rem;
+}
+
+.pr-board.is-tall .pr-card.is-below {
+  margin-top: 28px;
+}
+
+.pr-board.is-tall .pr-card.has-button-above {
+  margin-top: 58px;
+}
+
+/* El que l'Astra s'imagina: un núvol de pensament i no pas una finestra */
+.win-scene.pr-scene.is-idea {
+  border-color: #8b5cf6;
+  border-style: dashed;
+  border-radius: 34px;
+}
+
+.pr-scene.is-idea::after {
+  display: none;
+}
+
+.sc-party,
+.sc-kid,
+.sc-thing {
+  position: absolute;
+  bottom: 2px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.sc-party {
+  right: 3px;
+  font-size: 1.45rem;
+}
+
+.sc-kid {
+  left: 8px;
+  font-size: 2.1rem;
+}
+
+.sc-kid b {
+  position: absolute;
+  left: 50%;
+  bottom: 68%;
+  transform: translateX(-50%);
+  font-size: 1.1em;
+}
+
+.sc-thing {
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 2.6rem;
+  text-align: center;
+}
+
+.sc-thing small {
+  display: block;
+  margin-top: 2px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #ffffff;
+  font-size: 0.78rem;
   font-weight: 800;
-  line-height: 1.15;
   color: var(--text-main);
+}
+
+.pr-board.is-solo .sc-party {
+  right: 24px;
+  bottom: 14px;
+  font-size: 3rem;
+}
+
+.pr-board.is-solo .sc-kid {
+  left: 16%;
+  bottom: 8px;
+  font-size: 4rem;
+}
+
+.pr-card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pr-board.is-solo .pr-card-actions {
+  flex-flow: row wrap;
+}
+
+.pr-board.is-solo .pr-card-actions .pr-toggle {
+  flex: 1 1 30%;
 }
 
 .pr-ico {
   font-size: 1.25rem;
 }
 
-/* El que es pot tocar té forma de botó; la resta és només text */
 .pr-toggle,
 .pr-arrow-btn {
   min-height: 44px;
@@ -1248,8 +1343,17 @@ code {
 }
 
 .pr-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   width: 100%;
   padding: 2px 4px;
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--text-main);
 }
 
 .pr-arrow-btn {
@@ -2917,7 +3021,7 @@ code {
     font-size: 1.5rem;
   }
 
-  .pr-row, .pr-card-name, .pr-arrow-btn {
+  .pr-toggle, .pr-card-name, .pr-arrow-btn {
     font-size: 0.84rem;
   }
 
@@ -3034,8 +3138,8 @@ code {
     display: none;
   }
 
-  .pr-row {
-    font-size: min(0.84rem, 5.6vw);
+  .pr-toggle {
+    font-size: min(0.84rem, 4.4vw);
   }
 
   .pr-actions .btn-lg {
@@ -3066,4 +3170,19 @@ code {
 @keyframes fadeOnly {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+/* Al Quiz el dibuix acompanya la pregunta: finestres petites perquè les respostes quedin a prop */
+.quiz-board.pr-board .pr-scene {
+  height: 76px;
+}
+
+.quiz-board.pr-board .pr-scene .win-sun,
+.quiz-board.pr-board .pr-scene .win-cloud {
+  font-size: 1.5rem;
+}
+
+.quiz-board.pr-board .sc-party,
+.quiz-board.pr-board .sc-kid {
+  font-size: 1.4rem;
 }

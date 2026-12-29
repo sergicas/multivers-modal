@@ -15,7 +15,7 @@ const over = (tag, root) => {
   const W = document.documentElement.clientWidth;
   if (document.documentElement.scrollWidth > W + 1) out.push(`${tag}: la pàgina és més ampla que la pantalla (${document.documentElement.scrollWidth})`);
   const R = $(root).getBoundingClientRect();
-  for (const e of $$(`${root} button, ${root} .pr-card, ${root} .pr-row, ${root} select`)) {
+  for (const e of $$(`${root} button, ${root} .pr-card, ${root} .pr-scene, ${root} .pr-toggle, ${root} select`)) {
     if (!e.offsetParent && getComputedStyle(e).position !== 'fixed') continue;
     const r = e.getBoundingClientRect();
     if (!r.width) continue;
@@ -25,10 +25,23 @@ const over = (tag, root) => {
   }
 };
 
-// Prem «Ajuda'm» i toca el que s'assenyala fins que surt el botó de continuar
+// Respon que no, prem «Ajuda'm», toca el que s'assenyala i, quan torna a preguntar, respon que sí
 const play = (tag, root) => {
+  const answer = (yes) => $(`${root} [data-answer="${yes}"]`);
+  const next = $(`${root} [data-act=next]`);
   over(tag, root);
-  for (let n = 0; $(`${root} [data-act=next]`).hidden; n++) {
+  answer(true).click();
+  if ($(`${root} [data-prop], ${root} [data-from]`)) out.push(`${tag}: accepta que ja és veritat`);
+  answer(false).click();
+  for (let n = 0; next.hidden; n++) {
+    over(`${tag} pas`, root);
+    if (!answer(true).hidden) {
+      answer(false).click();
+      if (!next.hidden) out.push(`${tag}: s'acaba responent que no`);
+      answer(true).click();
+      if (next.hidden) { out.push(`${tag}: no es pot acabar`); return; }
+      break;
+    }
     $(`${root} [data-act=help]`).click();
     const pointed = $(`${root} .is-pointed`);
     if (!pointed || n > 11) { out.push(`${tag}: no es pot acabar`); return; }
