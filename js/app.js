@@ -1217,14 +1217,14 @@ function renderZeroSimulator() {
       sym: isExperts ? 'p ∧ q' : 'I',
       name: isExperts ? 'Conjunció («Plou I portes paraigua»)' : '«Plou i portes paraigua»',
       val: zeroP && zeroQ,
-      why: zeroP && zeroQ ? 'Totes dues coses passen alhora!' : 'La paraula I ho vol tot, i en falta almenys una.'
+      why: zeroP && zeroQ ? 'Totes dues coses passen alhora!' : 'Amb «i» han de passar totes dues coses, i en falta almenys una.'
     },
     {
       sym: isExperts ? 'p ∨ q' : 'O',
       name: isExperts ? 'Disjunció («Plou O portes paraigua»)' : '«Plou o portes paraigua»',
       val: zeroP || zeroQ,
       why: zeroP && zeroQ
-        ? 'Passen totes dues coses alhora: amb la O també és certa!'
+        ? 'Passen totes dues coses alhora: amb «o» també és certa!'
         : (zeroP || zeroQ ? 'Almenys una de les dues coses és veritat!' : 'Ni plou ni portes paraigua.')
     },
     {

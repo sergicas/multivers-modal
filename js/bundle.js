@@ -2562,7 +2562,7 @@ const RANKS = [
 ];
 
 const BADGES = [
-  { id: 'zero_hero', icon: '🌱', name: 'Des de Zero!', desc: 'Fas servir bé les paraules NO, I i O.' },
+  { id: 'zero_hero', icon: '🌱', name: 'Des de Zero!', desc: 'Fas servir bé les paraules «no», «i» i «o».' },
   { id: 'first_jump', icon: '🚪', name: 'Primera Porta', desc: 'Poses la teva primera fletxa.' },
   { id: 'diamond_radar', icon: '💎', name: 'Ull del Diamant', desc: 'Saps quan una cosa pot passar (◇).' },
   { id: 'cube_shield', icon: '🛡️', name: 'Seguretat Total', desc: 'Saps quan una cosa és segura (□).' },
@@ -2621,7 +2621,7 @@ const MISSIONS = [
     id: 'm1',
     number: 1,
     title: 'Festa sense pluja',
-    subtitle: 'Dues paraules petites: NO i I',
+    subtitle: 'Dues paraules petites: «no» i «i»',
     icon: '🎉',
     xp: 75,
     image: 'assets/img/doors-scenarios.webp',
@@ -2629,10 +2629,10 @@ const MISSIONS = [
     storyHtml: `
       <p>Cada dia fem servir aquestes dues paraules:</p>
       <ul class="story-list">
-        <li><strong>NO</strong> capgira la frase.<br><em>«No plou» és cert quan «Plou» és fals.</em></li>
-        <li><strong>I</strong> ho vol tot alhora.<br><em>«No plou i hi ha festa»: han de passar totes dues coses.</em></li>
+        <li>Amb <strong>«no»</strong> dius el contrari.<br><em>«No plou» és el contrari de «Plou».</em></li>
+        <li>Amb <strong>«i»</strong> demanes les dues coses.<br><em>«No plou i hi ha festa» només és veritat si no plou i, a més, hi ha festa.</em></li>
       </ul>
-      ${curious('Cada paraula té un dibuix: NO és <code>¬</code> i I és <code>∧</code>. El paraigua és la lletra <code>q</code> i la festa, la <code>r</code>. Així, <code>¬p ∧ r</code> es llegeix «No plou i hi ha festa».')}
+      ${curious('Cada paraula té un signe: «no» s\'escriu <code>¬</code> i «i» s\'escriu <code>∧</code>. El paraigua és la lletra <code>q</code> i la festa, la <code>r</code>. Així, <code>¬p ∧ r</code> es llegeix «No plou i hi ha festa».')}
     `,
     look: 'Plou, portes paraigua i no hi ha festa.',
     phrase: 'No plou, i no portes paraigua, i hi ha festa.',
@@ -2668,20 +2668,20 @@ const MISSIONS = [
         }
       ];
     },
-    win: 'Quina festa! La frase demanava tres coses unides amb la paraula I. Passen totes tres, i per això és certa.'
+    win: 'Quina festa! La frase demanava tres coses, unides amb «i». Passen totes tres, i per això és veritat.'
   },
   {
     id: 'm1b',
     number: 2,
     title: 'Plou o hi ha festa',
-    subtitle: 'La paraula O: amb una n\'hi ha prou!',
+    subtitle: 'Amb «o», n\'hi ha prou amb una!',
     icon: '🎈',
     xp: 75,
     badgeUnlock: 'zero_hero',
     image: 'assets/img/doors-scenarios.webp',
-    kripQuote: 'I què passa amb la paraula O? En lògica amaga una sorpresa molt útil!',
+    kripQuote: 'I què passa amb «o»? Té una sorpresa amagada!',
     storyHtml: `
-      <p>Quan diem <strong>«Plou O hi ha festa»</strong>, n'hi ha prou amb una de les dues coses:</p>
+      <p>Quan diem <strong>«Plou o hi ha festa»</strong>, n'hi ha prou amb una de les dues coses:</p>
       <ul class="story-list">
         <li>🌧️ Si només plou: <strong>és certa ✓</strong></li>
         <li>🎉 Si només hi ha festa: <strong>és certa ✓</strong></li>
@@ -2689,10 +2689,10 @@ const MISSIONS = [
         <li>☀️🚫 Només és <strong>falsa ✗</strong> quan no passa cap de les dues coses.</li>
       </ul>
       <div class="rule-box cyan-box">
-        <strong>En lògica, «A o B» vol dir:</strong><br>
+        <strong>En lògica, «o» vol dir:</strong><br>
         una cosa, o l'altra, o totes dues!
       </div>
-      ${curious('La paraula O s\'escriu amb un signe que sembla una ve baixa: <code>∨</code>. Així, <code>p ∨ r</code> vol dir «Plou o hi ha festa» (o totes dues coses!).')}
+      ${curious('«o» s\'escriu amb un signe que sembla una ve baixa: <code>∨</code>. Així, <code>p ∨ r</code> vol dir «Plou o hi ha festa» (o totes dues coses!).')}
     `,
     phrase: 'Plou o hi ha festa.',
     formula: 'p ∨ r',
@@ -2727,7 +2727,7 @@ const MISSIONS = [
         }
       ];
     },
-    win: 'Molt bé! Dissabte hi ha festa i diumenge plou. Amb la paraula O, amb una cosa n\'hi ha prou. I amb totes dues, també!'
+    win: 'Molt bé! Dissabte hi ha festa i diumenge plou. Quan la frase diu «o», amb una cosa n\'hi ha prou. I si passen totes dues, també és veritat!'
   },
   {
     id: 'm2',
@@ -3499,8 +3499,8 @@ const DETECTIVE_CHALLENGES = [
       ['∧ r', 'i hi ha festa']
     ],
     kripRight: false,
-    wrongVerdictHint: 'La paraula I ho vol tot! Mira la targeta d\'Avui: hi passen totes dues coses?',
-    win: 'L\'has enxampat! Plou 🌧️, però no hi ha festa. Com que la paraula I demana totes dues coses, la frase d\'en Krip és falsa.',
+    wrongVerdictHint: 'Amb «i» han de passar les dues coses. Mira la targeta d\'Avui: passen totes dues?',
+    win: 'L\'has enxampat! Plou 🌧️, però no hi ha festa. Com que «i» demana totes dues coses, la frase d\'en Krip és falsa.',
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Avui', row: 1, props: { p: true, r: false } }
@@ -3519,7 +3519,7 @@ const DETECTIVE_CHALLENGES = [
       ['∨ r', 'o hi ha festa']
     ],
     kripRight: true,
-    wrongVerdictHint: 'Recorda com funciona la O en lògica: si passen totes dues coses alhora, també val!',
+    wrongVerdictHint: 'Recorda: amb «o», si passen totes dues coses alhora, també val!',
     win: 'En Krip té tota la raó! Plou i també hi ha festa 🎉. En lògica, «A o B» és cert quan en passa una i també quan passen totes dues!',
     model: {
       worlds: [
@@ -3681,21 +3681,21 @@ const EASY_QUIZ_BANK = [
     q: 'Quan és certa la frase «No plou»?',
     options: ['Quan «Plou» és falsa.', 'Quan «Plou» és certa.', 'Sempre.'],
     correct: 0,
-    explain: 'La paraula NO capgira la frase: si «Plou» és falsa, «No plou» és certa.'
+    explain: 'Amb «no» dius el contrari: si «Plou» és falsa, «No plou» és certa.'
   },
   {
     id: 'k03',
-    q: 'Plou 🌧️, però no hi ha festa. Com és la frase «Plou I hi ha festa»?',
+    q: 'Plou 🌧️, però no hi ha festa. Com és la frase «Plou i hi ha festa»?',
     options: ['Falsa: falta la festa.', 'Certa: plou i amb això n\'hi ha prou.', 'No es pot saber.'],
     correct: 0,
-    explain: 'La paraula I ho vol tot: han de passar les dues coses.'
+    explain: 'Amb «i» han de passar les dues coses.'
   },
   {
     id: 'k04',
-    q: 'Plou 🌧️, però no hi ha festa. Com és la frase «Plou O hi ha festa»?',
+    q: 'Plou 🌧️, però no hi ha festa. Com és la frase «Plou o hi ha festa»?',
     options: ['Certa: plou i amb això n\'hi ha prou.', 'Falsa: també hi hauria d\'haver festa.', 'No es pot saber.'],
     correct: 0,
-    explain: 'La paraula O en té prou amb una de les dues coses.'
+    explain: 'Amb «o» n\'hi ha prou amb una de les dues coses.'
   },
   {
     id: 'k05',
@@ -3890,7 +3890,7 @@ const QUIZ_BANK = [
     options: [
       'CERT: almenys una és certa.',
       'FALS: només en pot ser certa una.',
-      'FALS: la O demana que siguin diferents.',
+      'FALS: amb «o» han de ser diferents.',
       'No es pot saber amb aquestes dades.'
     ],
     correct: 0,
@@ -5497,14 +5497,14 @@ function renderZeroSimulator() {
       sym: isExperts ? 'p ∧ q' : 'I',
       name: isExperts ? 'Conjunció («Plou I portes paraigua»)' : '«Plou i portes paraigua»',
       val: zeroP && zeroQ,
-      why: zeroP && zeroQ ? 'Totes dues coses passen alhora!' : 'La paraula I ho vol tot, i en falta almenys una.'
+      why: zeroP && zeroQ ? 'Totes dues coses passen alhora!' : 'Amb «i» han de passar totes dues coses, i en falta almenys una.'
     },
     {
       sym: isExperts ? 'p ∨ q' : 'O',
       name: isExperts ? 'Disjunció («Plou O portes paraigua»)' : '«Plou o portes paraigua»',
       val: zeroP || zeroQ,
       why: zeroP && zeroQ
-        ? 'Passen totes dues coses alhora: amb la O també és certa!'
+        ? 'Passen totes dues coses alhora: amb «o» també és certa!'
         : (zeroP || zeroQ ? 'Almenys una de les dues coses és veritat!' : 'Ni plou ni portes paraigua.')
     },
     {
