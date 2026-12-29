@@ -1,11 +1,11 @@
-// Obre la web de l'app amb el motor de Safari, com ho fa l'iPhone, i hi executa pantalles.js en dues mides.
+// Obre la web de l'app amb el motor de Safari, com ho fa l'iPhone, i hi executa pantalles.js en quatre mides: telèfon dret, telèfon petit, telèfon de costat i iPad.
 // No desa res: cada vegada comença sense progrés i no toca el de ningú.
 import Cocoa
 import WebKit
 
 let www = URL(fileURLWithPath: CommandLine.arguments[1])
 let script = try! String(contentsOfFile: CommandLine.arguments[2], encoding: .utf8)
-var sizes = [NSSize(width: 393, height: 852), NSSize(width: 320, height: 640)]
+var sizes = [NSSize(width: 393, height: 852), NSSize(width: 320, height: 640), NSSize(width: 852, height: 393), NSSize(width: 1032, height: 1376)]
 var failed = false
 let app = NSApplication.shared
 app.setActivationPolicy(.prohibited)

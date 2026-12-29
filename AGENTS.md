@@ -11,3 +11,9 @@ python3 scripts/proves.py
 - `proves.py` triga menys d'un minut. **Si falla, no publiquis**: arregla el que assenyala.
 - No treguis ni afluixis una prova perquè passi. Si creus que la prova s'equivoca, digues-ho abans al propietari del projecte.
 - En acabat, l'app d'iPhone s'ha de tornar a instal·lar: publicar la web no l'actualitza. A la pantalla d'inici, a baix, hi diu la versió.
+
+## Botigues
+
+- Android és a `mobile/android/` (compila amb `./gradlew bundleRelease`); porta la mateixa web que l'iPhone, generada per `build.py`. Cada versió nova que es pugi a una botiga necessita un número de compilació més alt (`versionCode` a Android, `CURRENT_PROJECT_VERSION` a Xcode).
+- L'app no demana cap permís ni recull cap dada, i les fitxes de les botigues ho declaren. Abans d'afegir res que ho canviï (internet, estadístiques, enllaços cap enfora), digues-ho al propietari del projecte: caldria canviar `privacitat.html` i les dues declaracions.
+- No pugis mai al repositori cap clau de signar.

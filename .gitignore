@@ -4,3 +4,12 @@ mobile/ios/MultiversModal/www/
 mobile/ios/MultiversModal.xcodeproj/xcuserdata/
 mobile/ios/MultiversModal.xcodeproj/project.xcworkspace/xcuserdata/
 *.xcresult
+
+# Android
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/local.properties
+# Les claus de signar no es publiquen mai
+*.keystore
+*.jks
