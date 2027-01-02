@@ -1356,9 +1356,37 @@ code {
   color: var(--text-main);
 }
 
-.pr-arrow-btn {
+.pr-arrow-tools {
   position: absolute;
   transform: translate(-50%, -50%);
+}
+
+.pr-walk-btn.pr-arrow-btn {
+  min-width: 48px;
+  border-color: #16a34a;
+  background: #ecfdf5;
+  font-size: 1.3rem;
+}
+
+/* On és en Krip */
+.pr-walker {
+  position: absolute;
+  z-index: 2;
+  top: 20px;
+  left: -9px;
+  width: 42px;
+  height: 42px;
+  border: 3px solid #16a34a;
+  border-radius: 50%;
+  background: #ffffff;
+  pointer-events: none;
+}
+
+.pr-card.is-here .pr-scene {
+  outline: 4px solid #86efac;
+}
+
+.pr-arrow-btn {
   padding: 2px 9px;
   color: var(--text-main);
   font-family: var(--font-body);

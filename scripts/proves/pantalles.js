@@ -2,7 +2,7 @@
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const out = [];
-const seen = { missions: 0, reptes: 0, casos: 0, frases: 0, preguntes: 0 };
+const seen = { missions: 0, reptes: 0, passos: 0, casos: 0, frases: 0, preguntes: 0 };
 // Si l'app ja falla en arrencar, jugar-la només donaria errors que no s'entenen
 if (window.__errors.length) return { problems: window.__errors.map(e => `error de l'app en arrencar: ${e}`), seen };
 for (const f of ['700 20px Fredoka', '600 20px Nunito', '700 20px "JetBrains Mono"']) {
@@ -25,24 +25,48 @@ const over = (tag, root) => {
   }
 };
 
+// En Krip camina per cada camí que es pot tocar i arriba on toca
+const walk = (tag, root) => {
+  const go = new Set($$(`${root} [data-walk-to]`).map(b => `[data-walk-from="${b.dataset.walkFrom}"][data-walk-to="${b.dataset.walkTo}"]`));
+  for (const path of go) {
+    // Un camí que no surt de la primera targeta només es pot fer si abans en Krip hi ha anat
+    const from = path.match(/from="(\w+)"/)[1];
+    if (from !== 'w1') $(`${root} [data-walk-to="${from}"]`)?.click();
+    $(`${root} ${path}`)?.click();
+    const to = path.match(/to="(\w+)"/)[1];
+    if ($(`${root} .is-here`)?.dataset.card !== to) out.push(`${tag}: en Krip no arriba a ${to}`);
+    for (const b of $$(`${root} [data-walk-to]`)) go.add(`[data-walk-from="${b.dataset.walkFrom}"][data-walk-to="${b.dataset.walkTo}"]`);
+    seen.passos++;
+  }
+  // Els botons dels camins no es poden tapar
+  const boxes = $$(`${root} .pr-arrow-tools`).map(e => e.getBoundingClientRect());
+  boxes.forEach((a, i) => boxes.slice(i + 1).forEach(b => {
+    if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) out.push(`${tag}: dos botons de camí es trepitgen`);
+  }));
+};
+
 // Respon que no, prem «Ajuda'm», toca el que s'assenyala i, quan torna a preguntar, respon que sí
 const play = (tag, root) => {
   const answer = (yes) => $(`${root} [data-answer="${yes}"]`);
   const next = $(`${root} [data-act=next]`);
   over(tag, root);
+  walk(tag, root);
   answer(true).click();
   if ($(`${root} [data-prop], ${root} [data-from]`)) out.push(`${tag}: accepta que ja és veritat`);
   answer(false).click();
   const day = $(`${root} [data-act=day]`);
   for (let n = 0; next.hidden; n++) {
     over(`${tag} pas`, root);
+    walk(`${tag} pas`, root);
     if (day && !day.hidden) {
-      // Un altre dia: es torna a mirar, i tampoc no es pot dir que ja és veritat
+      // Un altre dia, que ja és veritat d'entrada: no s'ha d'acceptar que no
       day.click();
-      answer(true).click();
-      if ($(`${root} [data-prop]`)) out.push(`${tag}: accepta que ja és veritat el segon dia`);
+      over(`${tag} segon dia`, root);
       answer(false).click();
-      continue;
+      if (answer(true).hidden || !next.hidden) out.push(`${tag}: accepta que no és veritat el segon dia`);
+      answer(true).click();
+      if (next.hidden) { out.push(`${tag}: no es pot acabar el segon dia`); return; }
+      break;
     }
     if (!answer(true).hidden) {
       answer(false).click();
@@ -109,6 +133,7 @@ for (const scale of ['normal', 'large', 'xlarge']) {
     const tag = `${scale} cas ${i + 1}`;
     $(`[data-didx="${i}"]`).click();
     over(tag, '#detective-practice');
+    walk(tag, '#detective-practice');
     for (const b of $$('#detective-practice [data-verdict]')) if (!b.hidden) b.click();
     over(`${tag} prova`, '#detective-practice');
     for (const id of $$('#detective-practice .is-pickable').map(c => c.dataset.card)) {

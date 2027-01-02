@@ -40,7 +40,12 @@ const SIGNS = {
 
 const ARROW_COLOR = '#4f46e5';
 const GHOST_COLOR = '#94a3b8';
+const ROAD_COLOR = '#e0e7ff';
 let boardCount = 0;
+
+// Què es demana d'entrada: si hi ha camins, que en Krip hi camini i es vegi què hi troba
+const lookText = (board) => board.task.first
+  || (board.canWalk() ? 'Toca 👣 i mira on arriba en Krip. És veritat el que diu?' : 'Mira el dibuix. És veritat?');
 
 // Nom d'una targeta sense la icona del davant
 export const plainName = (world) => world.name.replace(/^\S+\s/, '');
@@ -61,7 +66,8 @@ export function renderTaskSymbolsHtml(task) {
     <ul class="pr-pieces pr-signs">${list(signs.map(sign => [sign, `«${means[sign]}»`]))}</ul>`;
 }
 
-// ==================== EL DIBUIX: TARGETES I FLETXES ====================
+// ==================== EL DIBUIX: TARGETES I CAMINS ====================
+// Els camins es dibuixen amb una fletxa (arrow). En Krip hi camina quan es toca 👣, i així es veu on porten.
 export class PracticeBoard {
   constructor(container, onChange = () => {}) {
     this.container = container;
@@ -82,6 +88,8 @@ export class PracticeBoard {
   load(task) {
     this.task = task;
     this.model = JSON.parse(JSON.stringify(task.model));
+    this.at = 'w1'; // la targeta on és en Krip
+    this.walked = null;
     this.locked = false;
     this.points = [];
     this.pickableWorlds = [];
@@ -98,6 +106,14 @@ export class PracticeBoard {
     }
     const btn = ev.target.closest('button');
     if (!btn) return;
+    if (btn.dataset.walkTo) {
+      // Mirar on porta un camí sempre es pot fer, també mentre es pregunta
+      this.walked = { from: btn.dataset.walkFrom, to: btn.dataset.walkTo };
+      this.at = btn.dataset.walkTo;
+      sfx.playPortal(true);
+      this.render(this.is);
+      return;
+    }
     if (this.locked) return;
     if (btn.dataset.prop) {
       const { props } = this.model.worlds.find(w => w.id === btn.dataset.world);
@@ -107,6 +123,7 @@ export class PracticeBoard {
       const { from, to } = btn.dataset;
       const idx = this.model.edges.findIndex(e => e.from === from && e.to === to);
       if (idx >= 0) this.model.edges.splice(idx, 1);
+      if (idx >= 0) this.at = 'w1'; // sense aquell camí, potser ja no hi podria haver arribat
       else this.model.edges.push({ from, to });
       sfx.playPortal(idx < 0);
     } else {
@@ -115,15 +132,35 @@ export class PracticeBoard {
     this.onChange(this.model);
   }
 
-  // Totes les fletxes que es dibuixen: les que hi són i, puntejades, les que es poden posar
+  // Totes les fletxes que es dibuixen: les que hi són i, puntejades, les que ara es poden posar.
+  // Mentre es pregunta, les que falten no es dibuixen: semblaria que el camí ja hi és.
   arrows() {
     const editable = this.task?.arrows || [];
     const same = (e, [from, to]) => e.from === from && e.to === to;
     return [
       ...this.model.edges.map(e => ({ ...e, on: true, editable: editable.some(pair => same(e, pair)) })),
-      ...editable.filter(pair => !this.model.edges.some(e => same(e, pair)))
+      ...(this.locked ? [] : editable).filter(pair => !this.model.edges.some(e => same(e, pair)))
         .map(([from, to]) => ({ from, to, on: false, editable: true }))
     ];
+  }
+
+  // El que algú s'imagina no és cap lloc on es pugui anar: hi van bombolles de pensament i no camins
+  get imagines() {
+    return this.model.worlds.some(w => w.name.startsWith('💭'));
+  }
+
+  // És un dibuix amb camins, encara que ara no n'hi hagi cap?
+  get hasPaths() {
+    return this.model.edges.length > 0 || Boolean(this.task?.arrows);
+  }
+
+  canWalk() {
+    return !this.still && !this.imagines && this.model.edges.length > 0;
+  }
+
+  // Sempre es pot tornar a sortir de la primera targeta; de les altres, només quan en Krip hi és
+  walkable(arrow) {
+    return arrow.on && this.canWalk() && !this.pickableWorlds.length && (arrow.from === 'w1' || arrow.from === this.at);
   }
 
   // Hi ha alguna fletxa que faci la volta per la dreta?
@@ -135,7 +172,8 @@ export class PracticeBoard {
   // Entre dues files cal més espai si hi ha d'anar un botó de fletxa
   hasButtonAbove(row) {
     const rowOf = (id) => this.model.worlds.find(w => w.id === id).row;
-    return (this.task?.arrows || []).some(([from, to]) =>
+    const walks = this.canWalk() ? this.model.edges.map(e => [e.from, e.to]) : [];
+    return [...(this.task?.arrows || []), ...walks].some(([from, to]) =>
       from === to ? rowOf(from) === row - 1 : rowOf(from) === row - 1 && rowOf(to) === row);
   }
 
@@ -170,6 +208,7 @@ export class PracticeBoard {
     const canPick = this.pickableWorlds.includes(world.id);
     const isPicked = this.pickedWorld === world.id;
     const isWrong = this.wrongWorlds.includes(world.id);
+    const isHere = this.at === world.id && !this.still && !this.imagines && this.hasPaths;
     const pickHtml = isPicked
       ? `<div class="pr-card-note is-ok">✓ Aquesta ho demostra!</div>`
       : canPick
@@ -179,9 +218,10 @@ export class PracticeBoard {
     const actions = props.map(prop => this.actionHtml(world, prop)).join('');
 
     return `
-      <div class="pr-card ${world.row > 1 ? 'is-below' : ''} ${this.hasButtonAbove(world.row) ? 'has-button-above' : ''} ${isPicked ? 'is-picked-ok' : ''} ${canPick ? 'is-pickable' : ''}" data-card="${world.id}"
+      <div class="pr-card ${world.row > 1 ? 'is-below' : ''} ${this.hasButtonAbove(world.row) ? 'has-button-above' : ''} ${isPicked ? 'is-picked-ok' : ''} ${canPick ? 'is-pickable' : ''} ${isHere ? 'is-here' : ''}" data-card="${world.id}"
         style="grid-row:${world.row};grid-column:${this.only ? '1 / -1' : world.col || '1 / -1'}">
         <div class="pr-card-name">${world.name}</div>
+        ${isHere ? '<img class="pr-walker" src="assets/img/krip-mascot.webp" alt="" />' : ''}
         ${this.sceneHtml(world, props)}
         ${actions ? `<div class="pr-card-actions">${actions}</div>` : ''}
         ${note ? `<div class="pr-card-note ${note.ok ? 'is-ok' : 'is-err'}">${note.ok ? '✓' : '✗'} ${note.text}</div>` : ''}
@@ -189,30 +229,37 @@ export class PracticeBoard {
       </div>`;
   }
 
-  arrowButtonHtml(arrow) {
-    if (this.locked || !arrow.editable) return '';
+  // El botó d'un camí: 👣 per caminar-hi o, si ara es pot canviar, posar-lo o treure'l
+  arrowButtonsHtml(arrow) {
     const [a, b] = [arrow.from, arrow.to].map(id => plainName(this.model.worlds.find(w => w.id === id)));
     const pointed = this.points.some(pt => pt.from === arrow.from && pt.to === arrow.to);
-    return `<button type="button" class="pr-arrow-btn ${arrow.on ? 'is-on' : ''} ${pointed ? 'is-pointed' : ''}"
+    const canEdit = !this.locked && arrow.editable;
+    // Un sol botó a cada camí: mentre es pot posar o treure, no s'hi camina
+    const walk = this.walkable(arrow) && !canEdit ? `<button type="button" class="pr-arrow-btn pr-walk-btn"
+      data-walk-from="${arrow.from}" data-walk-to="${arrow.to}" aria-label="Fes caminar en Krip: ${a}, ${arrow.from === arrow.to ? 'i fa la volta' : `cap a ${b}`}">👣</button>` : '';
+    const edit = canEdit ? `<button type="button" class="pr-arrow-btn ${arrow.on ? 'is-on' : ''} ${pointed ? 'is-pointed' : ''}"
       data-from="${arrow.from}" data-to="${arrow.to}"
-      aria-label="${arrow.on ? 'Treu' : 'Posa'} la fletxa que surt de ${a} i arriba a ${b}">${arrow.on ? '✂️ Treu' : '➕ Posa'}</button>`;
+      aria-label="${arrow.on ? 'Treu' : 'Posa'} el camí que surt de ${a} i arriba a ${b}">${arrow.on ? '✂️ Treu' : '➕ Posa'}</button>` : '';
+    return walk || edit ? `<div class="pr-arrow-tools" data-arrow="${arrow.from}-${arrow.to}">${walk}${edit}</div>` : '';
   }
 
-  // El mateix dibuix de fletxes, explicat amb paraules per a qui fa servir un lector de pantalla
+  // El mateix dibuix de camins, explicat amb paraules per a qui fa servir un lector de pantalla
   arrowsText() {
-    if (!this.arrows().length) return '';
+    if (!this.hasPaths) return '';
     const items = this.model.worlds.map(world => {
       const targets = this.model.edges.filter(e => e.from === world.id)
         .map(e => (e.to === world.id ? 'la mateixa targeta' : plainName(this.model.worlds.find(w => w.id === e.to))));
-      const text = !targets.length ? 'no en surt cap fletxa'
-        : targets.length === 1 ? `en surt una fletxa cap a ${targets[0]}` : `en surten fletxes cap a ${targets.join(' i ')}`;
+      const text = this.imagines ? (targets.length ? `l'Astra s'imagina ${targets.join(' i ')}` : 'és una idea de l\'Astra')
+        : !targets.length ? 'no en surt cap camí'
+          : targets.length === 1 ? `en surt un camí cap a ${targets[0]}` : `en surten camins cap a ${targets.join(' i ')}`;
       return `<li>${plainName(world)}: ${text}.</li>`;
     });
-    return `<ul class="sr-only" aria-label="Fletxes del dibuix">${items.join('')}</ul>`;
+    return `<ul class="sr-only" aria-label="Camins del dibuix">${items.join('')}</ul>`;
   }
 
   render(is = () => false) {
     if (!this.model) return;
+    this.is = is;
     const focused = this.container.contains(document.activeElement) ? { ...document.activeElement.dataset } : null;
     // Quan es fa dia per dia, només es veu la finestra d'aquell dia
     const shown = this.model.worlds.filter(w => !this.only || w.id === this.only);
@@ -224,13 +271,27 @@ export class PracticeBoard {
       <svg class="pr-arrows" aria-hidden="true"></svg>
       ${shown.map(w => this.cardHtml(w, is)).join('')}
       ${this.arrowsText()}
-      ${this.arrows().map(a => this.arrowButtonHtml(a)).join('')}`;
+      ${this.arrows().map(a => this.arrowButtonsHtml(a)).join('')}`;
     this.drawArrows();
+    this.animateWalk();
     if (focused) {
       [...this.container.querySelectorAll('button')]
         .find(btn => Object.entries(focused).every(([k, v]) => btn.dataset[k] === v))
         ?.focus({ preventScroll: true });
     }
+  }
+
+  // En Krip es veu anar d'una targeta a l'altra
+  animateWalk() {
+    const { walked } = this;
+    this.walked = null;
+    const krip = this.container.querySelector('.pr-walker');
+    if (!walked || !krip?.animate || reducedMotion()) return;
+    const [a, b] = [walked.from, walked.to].map(id => this.container.querySelector(`[data-card="${id}"]`));
+    krip.animate(a === b
+      ? [{ transform: 'none' }, { transform: `translate(${a.offsetWidth}px, 10px) rotate(180deg)` }, { transform: 'rotate(360deg)' }]
+      : [{ transform: `translate(${a.offsetLeft - b.offsetLeft}px, ${a.offsetTop - b.offsetTop}px)` }, { transform: 'none' }],
+    { duration: 800, easing: 'ease-in-out' });
   }
 
   // Per on passa una fletxa i on va el seu botó, segons on han quedat les targetes
@@ -252,7 +313,8 @@ export class PracticeBoard {
       const reach = Math.min(54, roomRight);
       return {
         path: `M ${right} ${top} C ${right + reach} ${top - 18}, ${right + reach} ${bottom + 18}, ${right + 6} ${bottom}`,
-        btn: [right + Math.min(36, roomRight - 10), a.y + a.h + 22]
+        // Les tisores no hi caben: van a sota
+        btn: arrow.editable && !this.locked ? [right + Math.min(36, roomRight - 10), a.y + a.h + 22] : [right + Math.min(38, roomRight - 10), a.y + a.h / 2]
       };
     }
     // Se salta una targeta: passa per la dreta
@@ -285,14 +347,16 @@ export class PracticeBoard {
     svg.innerHTML = `<defs>${marker(this.markerId, ARROW_COLOR)}${marker(`${this.markerId}-ghost`, GHOST_COLOR)}</defs>`
       + this.arrows().map(arrow => {
         const { path, btn } = this.geometry(arrow);
-        const node = this.container.querySelector(`[data-from="${arrow.from}"][data-to="${arrow.to}"]`);
+        const node = this.container.querySelector(`[data-arrow="${arrow.from}-${arrow.to}"]`);
         if (node) {
           const half = node.offsetWidth / 2;
           const clampedX = half > 0 ? Math.max(half + 2, Math.min(btn[0], cw - half - 2)) : btn[0];
           node.style.left = `${clampedX}px`;
           node.style.top = `${btn[1]}px`;
         }
-        return `<path d="${path}" fill="none" stroke-width="4" stroke-linecap="round" stroke="${arrow.on ? ARROW_COLOR : GHOST_COLOR}"
+        if (this.imagines) return `<path d="${path}" fill="none" stroke-width="11" stroke-linecap="round" stroke="#a78bfa" stroke-dasharray="0.1 17"/>`;
+        const road = arrow.on ? `<path d="${path}" fill="none" stroke-width="20" stroke-linecap="round" stroke="${ROAD_COLOR}"/>` : '';
+        return `${road}<path d="${path}" fill="none" stroke-width="4" stroke-linecap="round" stroke="${arrow.on ? ARROW_COLOR : GHOST_COLOR}"
           ${arrow.on ? '' : 'stroke-dasharray="2 10"'} marker-end="url(#${this.markerId}${arrow.on ? '' : '-ghost'})"/>`;
       }).join('');
   }
@@ -389,7 +453,8 @@ export class Practice {
   // El pas que toca ara: a les pràctiques dia per dia, el d'aquell dia
   pendingStep() {
     const steps = this.steps();
-    if (this.dayId) return steps[this.day].done ? undefined : steps[this.day];
+    // Si un dia ja és veritat d'entrada, no té cap pas
+    if (this.dayId) return steps[this.day]?.done === false ? steps[this.day] : undefined;
     return steps.find(s => !s.done);
   }
 
@@ -404,7 +469,7 @@ export class Practice {
     this.act('next').textContent = nextLabel;
     this.$('.pr-symbols').hidden = true;
     this.$('.pr-symbols').open = false;
-    this.render(this.dayId ? `Mira ${this.dayName()}. És veritat?` : 'Mira el dibuix. És veritat?');
+    this.render(this.dayId ? `Mira ${this.dayName()}. És veritat?` : lookText(this.board));
     placeQuestion(this.root);
   }
 
@@ -442,6 +507,8 @@ export class Practice {
 
   answer(yes) {
     const day = this.task.oneByOne?.[this.dayId];
+    // Hi ha dies que ja són veritat abans de tocar res: així no es pot respondre sempre «No»
+    if (this.phase === 'look' && !this.pendingStep()) this.phase = 'check';
     if (this.phase === 'look') {
       if (yes) {
         sfx.playError();
@@ -491,7 +558,8 @@ export class Practice {
       this.render(pending.ask);
     } else {
       this.phase = 'check';
-      this.render(this.dayId ? `Mira ${this.dayName()} ara. És veritat?` : 'Mira el dibuix ara. És veritat?');
+      this.render(this.dayId ? `Mira ${this.dayName()} ara. És veritat?`
+        : this.board.canWalk() ? 'Ara toca 👣. És veritat el que diu en Krip?' : 'Mira el dibuix ara. És veritat?');
       this.$('[data-answer]').focus({ preventScroll: true });
       this.reveal('.pr-task');
     }
@@ -685,7 +753,7 @@ export class DetectivePractice {
 
     this.$('.pr-sentence').textContent = `«${task.claim}»`;
     this.$('.pr-task').classList.remove('is-won');
-    this.$('.pr-ask').textContent = 'Mira el dibuix. És veritat?';
+    this.$('.pr-ask').textContent = lookText(this.board);
     this.root.querySelectorAll('[data-verdict]').forEach(b => {
       b.hidden = false;
       b.classList.remove('is-wrong-verdict');

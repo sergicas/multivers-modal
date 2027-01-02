@@ -1,5 +1,5 @@
 // p = 🌧️ Plou | q = ☂️ Portes paraigua | r = 🎉 Hi ha festa
-// Cada "món possible" és una targeta, i cada fletxa porta a una cosa que pot passar.
+// Cada "món possible" és una targeta, i cada camí porta a una cosa que pot passar.
 
 export const RANKS = [
   { minXP: 0, title: 'Cadet des de Zero', icon: '🌱' },
@@ -12,7 +12,7 @@ export const RANKS = [
 
 export const BADGES = [
   { id: 'zero_hero', icon: '🌱', name: 'Des de Zero!', desc: 'Fas servir bé les paraules «no», «i» i «o».' },
-  { id: 'first_jump', icon: '🚪', name: 'Primera Porta', desc: 'Poses la teva primera fletxa.' },
+  { id: 'first_jump', icon: '🚪', name: 'Primera Porta', desc: 'Fas el teu primer camí.' },
   { id: 'diamond_radar', icon: '💎', name: 'Ull del Diamant', desc: 'Saps quan una cosa pot passar (◇).' },
   { id: 'cube_shield', icon: '🛡️', name: 'Seguretat Total', desc: 'Saps quan una cosa és segura (□).' },
   { id: 'portal_master', icon: '🎓', name: 'Graduat en Lògica Modal', desc: 'Acabes totes les missions.' },
@@ -23,7 +23,7 @@ export const BADGES = [
 
 // Com s'escriuen les missions (les ha d'entendre un nen):
 // - una sola idea nova per missió, amb frases curtes;
-// - sempre "targeta" i "fletxa", mai escenari, món, porta, camí o portal;
+// - sempre "targeta" i "camí", mai fletxa, escenari, món, porta o portal. En Krip camina pels camins quan es toca 👣;
 // - primer la situació i les paraules; els símbols, al final i només per a qui els vulgui veure;
 // - els noms tècnics, només dins de "Per a curiosos".
 //
@@ -31,7 +31,9 @@ export const BADGES = [
 // - "phrase" és la frase que s'ha de fer certa;
 // - getSteps() diu què s'ha de fer. Es mostra només el primer pas pendent, i sempre és una ordre
 //   ("Posa…", "Treu…", "Fes que…"). "point" diu què s'ha de tocar; "look" diu per què, d'entrada, la frase no és veritat;
-// - al dibuix només es pot tocar el que serveix: "edit" (coses d'una targeta) i "arrows" (fletxes);
+// - si va dia per dia ("oneByOne"), hi ha dies que ja són veritat d'entrada, perquè la resposta no sigui sempre «No»:
+//   aquests no tenen cap pas ni "look", sinó "still", que diu per què sí que és veritat;
+// - al dibuix només es pot tocar el que serveix: "edit" (coses d'una targeta) i "arrows" (camins);
 // - la frase és certa ("formula" a "checkAt") exactament quan tots els passos estan fets.
 //
 // Com s'ensenyen els símbols, un cop acabada la pràctica:
@@ -78,7 +80,7 @@ export const MISSIONS = [
     storyHtml: `
       <p>Cada dia fem servir aquestes dues paraules:</p>
       <ul class="story-list">
-        <li>Amb <strong>«no»</strong> dius el contrari.<br><em>«No plou» és el contrari de «Plou».</em></li>
+        <li>Amb <strong>«no»</strong> dius el contrari.<br><em>«No plou» és el contrari de «Plou»: quan l'una és certa, l'altra és falsa.</em></li>
         <li>Amb <strong>«i»</strong> demanes les dues coses.<br><em>«No plou i hi ha festa» només és veritat si no plou i, a més, hi ha festa.</em></li>
       </ul>
       ${curious('Cada paraula té un signe: «no» s\'escriu <code>¬</code> i «i» s\'escriu <code>∧</code>. El paraigua és la lletra <code>q</code> i la festa, la <code>r</code>. Així, <code>¬p ∧ r</code> es llegeix «No plou i hi ha festa».')}
@@ -152,13 +154,13 @@ export const MISSIONS = [
     checkAt: ['w1', 'w2'],
     oneByOne: {
       w1: { look: 'Dissabte no plou i no hi ha festa.', yes: 'Sí, és veritat! Amb la festa n\'hi ha prou.' },
-      w2: { look: 'Diumenge no plou i no hi ha festa.' }
+      w2: { still: 'Torna a mirar! Diumenge plou i també hi ha festa. Amb una cosa ja n\'hi havia prou. És veritat?' }
     },
     guided: true,
     model: {
       worlds: [
         { id: 'w1', name: '📅 Dissabte', row: 1, col: 1, props: { p: false, r: false }, edit: ['r'] },
-        { id: 'w2', name: '📅 Diumenge', row: 1, col: 2, props: { p: false, r: false }, edit: ['p', 'r'] }
+        { id: 'w2', name: '📅 Diumenge', row: 1, col: 2, props: { p: true, r: true } }
       ],
       edges: []
     },
@@ -168,15 +170,10 @@ export const MISSIONS = [
           ask: 'Ara fes que ho sigui: fes festa!',
           point: [{ world: 'w1', prop: 'r' }],
           done: is('p ∨ r', 'w1')
-        },
-        {
-          ask: 'Ara fes que ho sigui: fes ploure!',
-          point: [{ world: 'w2', prop: 'p' }],
-          done: is('p ∨ r', 'w2')
         }
       ];
     },
-    win: 'Molt bé! Dissabte hi ha festa i diumenge plou. Quan la frase diu «o», amb una cosa n\'hi ha prou. I si passen totes dues, també és veritat!'
+    win: 'Molt bé! Dissabte només hi ha festa, i amb una cosa n\'hi ha prou. Diumenge plou i hi ha festa: si passen totes dues, també és veritat!'
   },
   {
     id: 'm2',
@@ -193,13 +190,13 @@ export const MISSIONS = [
       <ul class="story-list">
         <li>🌧️ Plou i ☂️ portes paraigua.<br><strong>Has complert la promesa ✓</strong></li>
         <li>🌧️ Plou i no portes paraigua.<br><strong>Has trencat la promesa ✗</strong></li>
-        <li>☀️ No plou.<br><strong>No l'has trencat ✓</strong> Només parlava dels dies de pluja!</li>
+        <li>☀️ No plou.<br>Portis paraigua o no, <strong>no l'has trencat ✓</strong> Només parlava dels dies de pluja!</li>
       </ul>
       <div class="rule-box purple-box">
         <strong>Només es trenca d'una manera:</strong><br>
         plou i no portes paraigua.
       </div>
-      ${curious('«Si plou, porto paraigua» s\'escriu <code>p → q</code>. Aquest signe <code>→</code> vol dir «si… aleshores…». No és com les fletxes entre targetes que veuràs a la missió 4.')}
+      ${curious('«Si plou, porto paraigua» s\'escriu <code>p → q</code>. Aquest signe <code>→</code> vol dir «si… aleshores…». No té res a veure amb els camins entre targetes que veuràs a la missió 4.')}
     `,
     phrase: 'Si plou, porto paraigua.',
     formula: 'p → q',
@@ -211,13 +208,13 @@ export const MISSIONS = [
     checkAt: ['w1', 'w2'],
     oneByOne: {
       w1: { look: 'Dilluns plou i no portes paraigua: la promesa s\'ha trencat.', yes: 'Sí, és veritat! Plou i portes paraigua: has complert la promesa.' },
-      w2: { look: 'Dimarts plou i no portes paraigua: la promesa s\'ha trencat.', still: 'Torna a mirar! Dimarts no plou: la promesa no s\'ha trencat. És veritat?' }
+      w2: { still: 'Torna a mirar! Dimarts no plou: la promesa no s\'ha trencat. És veritat?' }
     },
     guided: true,
     model: {
       worlds: [
         { id: 'w1', name: '📅 Dilluns', row: 1, col: 1, props: { p: true, q: false }, edit: ['q'] },
-        { id: 'w2', name: '📅 Dimarts', row: 1, col: 2, props: { p: true, q: false }, edit: ['p'] }
+        { id: 'w2', name: '📅 Dimarts', row: 1, col: 2, props: { p: false, q: false } }
       ],
       edges: []
     },
@@ -227,11 +224,6 @@ export const MISSIONS = [
           ask: 'Ara fes que ho sigui: posa el paraigua!',
           point: [{ world: 'w1', prop: 'q' }],
           done: is('q', 'w1')
-        },
-        {
-          ask: 'Ara fes que ho sigui: fes sol!',
-          point: [{ world: 'w2', prop: 'p' }],
-          done: is('¬p', 'w2')
         }
       ];
     },
@@ -241,23 +233,25 @@ export const MISSIONS = [
     id: 'm3',
     number: 4,
     title: 'Què pot passar?',
-    subtitle: 'Les fletxes porten al que pot passar',
+    subtitle: 'Els camins porten al que pot passar',
     icon: '🚪',
     xp: 90,
     badgeUnlock: 'first_jump',
     image: 'assets/img/doors-scenarios.webp',
     kripQuote: 'Ara no plou. I a la tarda? Potser sí! Vine, que ho dibuixarem.',
     storyHtml: `
-      <p>Una <strong>targeta</strong> explica com estan les coses: com estan ara, o com podrien estar a la tarda.</p>
-      <p>Una <strong>fletxa</strong> porta cap a una cosa que <strong>pot passar</strong>.</p>
+      <p>Ara no plou. I a la tarda? Encara no ho sabem.</p>
+      <p>Ho dibuixem amb <strong>targetes</strong>. L'una ensenya com està tot <strong>ara</strong>. L'altra ensenya <strong>una tarda</strong> que ens hem imaginat, i hi plou.</p>
+      <p>Si hi ha un <strong>camí</strong> fins a aquella tarda, vol dir que <strong>pot passar</strong>. Toca 👣 i hi caminaré!</p>
       <div class="rule-box cyan-box">
-        🏠 Ara ➡️ 🚪 Tarda amb 🌧️<br>
+        🏠 Ara 👣 🚪 Tarda amb 🌧️<br>
         <strong>Vol dir: «A la tarda pot ploure».</strong>
       </div>
-      <p>Si no hi arriba cap fletxa, aquella targeta no compta.</p>
-      ${curious('Cada targeta es diu <strong>món possible</strong>. Aquesta manera de dibuixar-los es coneix pel nom d\'en <strong>Saul Kripke</strong>, que hi va treballar quan era molt jove.')}
+      <p>Si no hi ha cap camí, no hi puc arribar: en aquest dibuix, aquella tarda <strong>no pot passar</strong>.</p>
+      ${curious('Cada targeta es diu <strong>món possible</strong>. Aquesta manera de dibuixar-los es coneix pel nom d\'en <strong>Saul Kripke</strong>, que hi va treballar quan era molt jove. Als llibres i al Laboratori, els camins es diuen <strong>fletxes</strong>.')}
     `,
-    look: 'No hi ha cap fletxa cap a la tarda.',
+    first: 'Busca un camí cap a la tarda de pluja. És veritat el que diu en Krip?',
+    look: 'No hi ha cap camí: en Krip no pot arribar a la tarda de pluja.',
     phrase: 'A la tarda pot ploure.',
     formula: '◇p',
     means: { '◇': 'a la tarda pot passar que' },
@@ -273,13 +267,13 @@ export const MISSIONS = [
     getSteps(model) {
       return [
         {
-          ask: 'Posa la fletxa d\'Ara a la Tarda.',
+          ask: 'Posa el camí d\'Ara a la Tarda.',
           point: [{ from: 'w1', to: 'w2' }],
           done: hasArrow(model, 'w1', 'w2')
         }
       ];
     },
-    win: 'Ara no plou. Però la fletxa porta a una tarda amb pluja 🌧️. Per això és cert que a la tarda pot ploure.'
+    win: 'Ara no plou. Però hi ha un camí cap a una tarda amb pluja 🌧️. Per això és cert que a la tarda pot ploure.'
   },
   {
     id: 'm4',
@@ -292,17 +286,18 @@ export const MISSIONS = [
     image: 'assets/img/modal-gadgets.webp',
     kripQuote: 'Mira quin diamant! Serveix per dir que una cosa pot passar.',
     storyHtml: `
-      <p>No sabem com serà la tarda. Ens n'imaginem dues: <strong>🚪 Tarda A</strong> i <strong>🚪 Tarda B</strong>.</p>
+      <p>No sabem com serà la tarda. Pot anar de dues maneres: <strong>🚪 Tarda A</strong> o <strong>🚪 Tarda B</strong>.</p>
       <div class="rule-box cyan-box">
         <strong>El diamant <code>◇</code> vol dir «pot passar».</strong><br>
-        Segueix les fletxes. Si plou en <strong>una</strong> de les targetes, és cert que <strong>pot ploure</strong>.
+        Vaig a totes les tardes on porta un camí. Si en trobo <strong>una</strong> amb pluja, és cert que <strong>pot ploure</strong>.
       </div>
       <p>Un exemple:</p>
       <ul class="story-list">
-        <li>➡️ A la Tarda A plou 🌧️</li>
-        <li>➡️ A la Tarda B no plou ☀️</li>
+        <li>🚪 A la Tarda A plou 🌧️</li>
+        <li>🚪 A la Tarda B no plou ☀️</li>
       </ul>
       <p>Pot ploure? <strong>Sí ✓</strong>, perquè plou a la Tarda A.</p>
+      <p>I si la festa només és a la Tarda B? Pot ploure i pot haver-hi festa, però <strong>no alhora</strong>.</p>
       ${curious('«Pot ploure» s\'escriu <code>◇p</code>. «Pot haver-hi festa» s\'escriu <code>◇r</code>.')}
     `,
     look: 'A les tardes no plou ni hi ha festa.',
@@ -338,13 +333,13 @@ export const MISSIONS = [
         }
       ];
     },
-    win: 'Una fletxa porta a una tarda amb pluja 🌧️ i una fletxa porta a una tarda amb festa 🎉. Per dir «pot passar», amb una targeta n\'hi ha prou!'
+    win: 'Hi ha un camí cap a una tarda amb pluja 🌧️ i un camí cap a una tarda amb festa 🎉. No cal que sigui la mateixa tarda!'
   },
   {
     id: 'm5',
     number: 6,
     title: 'El quadrat: segur',
-    subtitle: 'Ha de passar a totes les targetes',
+    subtitle: 'Ha de passar a tot arreu on porta un camí',
     icon: '🛡️',
     xp: 110,
     badgeUnlock: 'cube_shield',
@@ -353,24 +348,24 @@ export const MISSIONS = [
     storyHtml: `
       <div class="rule-box gold-box">
         <strong>El quadrat <code>□</code> vol dir «segur».</strong><br>
-        Segueix les fletxes. Si plou a <strong>totes</strong> les targetes, és <strong>segur</strong> que plourà.
+        Vaig a totes les tardes on porta un camí. Si plou a <strong>totes</strong>, és <strong>segur</strong> que plourà.
       </div>
-      <p>Si en una sola targeta no plou, ja no és segur.</p>
+      <p>Si en una sola d'aquestes tardes no plou, ja no és segur.</p>
       <p>I si plou a totes? Pot ploure i, a més, és segur!</p>
       <p>Compara'ls:</p>
       <ul class="story-list">
-        <li>💎 <code>◇</code> <strong>Pot passar:</strong> n'hi ha prou amb <strong>una</strong> targeta.</li>
-        <li>🛡️ <code>□</code> <strong>Segur:</strong> han de ser <strong>totes</strong>.</li>
+        <li>💎 <code>◇</code> <strong>Pot passar:</strong> n'hi ha prou amb <strong>una</strong> targeta on porti un camí.</li>
+        <li>🛡️ <code>□</code> <strong>Segur:</strong> han de ser <strong>totes</strong> les targetes on porta un camí.</li>
       </ul>
-      ${curious('I si no surt cap fletxa? Aleshores <code>□</code> sempre és cert, perquè no hi ha cap targeta que falli. És com la promesa del paraigua un dia que no plou!')}
+      ${curious('I si no surt cap camí? Aleshores <code>□</code> sempre és cert, perquè no hi ha cap targeta que falli. És com la promesa del paraigua un dia que no plou!')}
     `,
     look: 'A la Tarda B fa sol.',
-    phrase: 'Segur que plourà. Pots portar paraigua, però també pots no portar-ne.',
+    phrase: 'Segur que plourà. Potser portaràs paraigua, però potser no.',
     formula: '□p ∧ ◇q ∧ ◇¬q',
     pieces: [
       ['□p', 'Segur que plourà'],
-      ['∧ ◇q', 'i pots portar paraigua'],
-      ['∧ ◇¬q', 'però també pots no portar-ne']
+      ['∧ ◇q', 'i potser portaràs paraigua'],
+      ['∧ ◇¬q', 'però potser no en portaràs']
     ],
     model: {
       worlds: [
@@ -427,7 +422,7 @@ export const MISSIONS = [
       <div class="rule-box purple-box">
         <strong><code>□◇</code> vol dir «segur que podràs».</strong><br>
         <code>□</code> Et toqui la tarda que et toqui…<br>
-        <code>◇</code> …tindràs una fletxa cap a la festa.
+        <code>◇</code> …tindràs un camí cap a la festa.
       </div>
       ${curious('Un truc: «No pot ploure» i «Segur que no plourà» volen dir el mateix. Amb símbols: <code>¬◇p</code> i <code>□¬p</code>.')}
     `,
@@ -459,48 +454,50 @@ export const MISSIONS = [
       return [
         {
           ask: b
-            ? 'Falta el futbol ⚽: posa la fletxa cap a Demà.'
-            : 'Si et toca futbol ⚽, posa la fletxa cap a Demà.',
+            ? 'Falta el futbol ⚽: posa el camí cap a Demà.'
+            : 'Si et toca futbol ⚽, posa el camí cap a Demà.',
           point: [{ from: 'w2', to: 'w4' }],
           done: a
         },
         {
-          ask: 'Ara, el cinema 🎬: posa la fletxa cap a Demà.',
+          ask: 'Ara, el cinema 🎬: posa el camí cap a Demà.',
           point: [{ from: 'w3', to: 'w4' }],
           done: b
         }
       ];
     },
-    win: 'Et toqui futbol o et toqui cinema, tens una fletxa cap a la festa 🎉. Segur que hi podràs anar!'
+    win: 'Et toqui futbol o et toqui cinema, tens un camí cap a la festa 🎉. Segur que hi podràs anar!'
   },
   {
     id: 'm7',
     number: 8,
     title: 'Ara també compta?',
-    subtitle: 'La fletxa que fa la volta ↺',
+    subtitle: 'El camí que fa la volta ↺',
     icon: '⚙️',
     xp: 130,
     image: 'assets/img/doors-scenarios.webp',
-    kripQuote: 'Si és segur que plourà, vol dir que al matí ja plou? Pensa-hi bé!',
+    kripQuote: 'Si és segur que plou on porten els camins, vol dir que al matí ja plou? Pensa-hi bé!',
     storyHtml: `
-      <p>De vegades, una fletxa surt d'una targeta, fa la volta i torna a la mateixa targeta: <strong>↺</strong>.</p>
+      <p>Per saber si una cosa és <strong>segura</strong>, vaig a tots els llocs on porten els camins. Hi ha de passar a tot arreu.</p>
+      <p>Mira el camí <strong>↺</strong>: surt del Matí, fa la volta i torna al Matí.</p>
       <div class="rule-box cyan-box">
-        <strong>La fletxa ↺ vol dir: «aquesta targeta també compta».</strong>
+        <strong>Amb el camí ↺, el Matí també compta.</strong>
       </div>
-      <p>Recorda que <strong>segur</strong> vol dir a totes les targetes on arriben les fletxes. Per tant:</p>
+      <p>Quan és segur que plou on porten els camins?</p>
       <ul class="story-list">
-        <li><strong>Si el Matí té ↺:</strong> ha de ploure a la Tarda i també al Matí.</li>
-        <li><strong>Si el Matí no té ↺:</strong> només mirem la Tarda. Al Matí pot fer el temps que vulgui!</li>
+        <li><strong>Amb ↺:</strong> quan plou a la Tarda i també al Matí.</li>
+        <li><strong>Sense ↺:</strong> quan plou a la Tarda. Al Matí pot fer sol!</li>
       </ul>
       ${curious('La frase «Si és segur que plou, ara plou» s\'escriu <code>□p → p</code>. Si totes les targetes tenen ↺, no falla mai: és la regla del <strong>sistema T</strong>. Si no cal que en tinguin, pot fallar: és el <strong>sistema K</strong>. Un dibuix on una frase falla, com el que faràs ara, es diu <strong>contramodel</strong>.')}
     `,
     look: 'Al Matí plou.',
-    phrase: 'Al matí no plou, però segur que plourà.',
+    phrase: 'Al matí no plou, però segur que plou on porten els camins.',
     formula: '¬p ∧ □p',
     pieces: [
       ['¬p', 'Al matí no plou'],
-      ['∧ □p', 'però segur que plourà']
+      ['∧ □p', 'però segur que plou on porten els camins']
     ],
+    means: { '□': 'on porten els camins, segur que' },
     arrows: [['w1', 'w1']],
     model: {
       worlds: [
@@ -520,13 +517,13 @@ export const MISSIONS = [
           done: is('¬p')
         },
         {
-          ask: 'Treu la fletxa ↺ del Matí.',
+          ask: 'Treu el camí ↺ del Matí.',
           point: [{ from: 'w1', to: 'w1' }],
           done: !hasArrow(model, 'w1', 'w1')
         }
       ];
     },
-    win: 'Ara l\'única fletxa va a la Tarda, i allà plou 🌧️: és segur que plourà. I al Matí no plou ☀️. Totes dues coses poden ser certes!'
+    win: 'Ara l\'únic camí va a la Tarda, i allà plou 🌧️. Al Matí no plou ☀️, però no hi torna cap camí. Totes dues coses poden ser certes!'
   },
   {
     id: 'm8',
@@ -544,7 +541,7 @@ export const MISSIONS = [
         <li>Si s'imagina festa a <strong>totes</strong> les idees, <strong>n'està segura</strong>.</li>
         <li>Si en una idea hi ha festa i en una altra no, <strong>té dubtes</strong>.</li>
       </ul>
-      ${curious('El quadrat i el diamant serveixen per a moltes coses. Per al que <strong>creus</strong>: <code>□</code> n\'estàs segur, <code>◇</code> creus que pot ser. Per a les <strong>normes</strong>: <code>□</code> és obligatori, <code>◇</code> està permès. Per al <strong>temps</strong>: <code>□</code> és sempre, <code>◇</code> és algun dia. I per dir que algú <strong>sap</strong> una cosa, la targeta «De debò» també ha de tenir la fletxa ↺: es pot estar segur d\'una cosa falsa, però no es pot saber!')}
+      ${curious('El quadrat i el diamant serveixen per a moltes coses. Per al que <strong>creus</strong>: <code>□</code> n\'estàs segur, <code>◇</code> creus que pot ser. Per a les <strong>normes</strong>: <code>□</code> és obligatori, <code>◇</code> està permès. Per al <strong>temps</strong>: <code>□</code> és sempre, <code>◇</code> és algun dia. I per dir que algú <strong>sap</strong> una cosa, la targeta «De debò» també ha de tenir el camí ↺: es pot estar segur d\'una cosa falsa, però no es pot saber!')}
     `,
     look: 'A «De debò» no hi ha festa.',
     phrase: 'Hi ha festa, però l\'Astra té dubtes.',
@@ -624,10 +621,10 @@ export const BUILDER_CHALLENGES = [
     title: 'Pluja o festa',
     xp: 85,
     look: 'A les tardes no plou ni hi ha festa.',
-    phrase: 'Segur que plourà o hi haurà festa, però no és segur que plogui.',
+    phrase: 'Segur que hi haurà pluja o festa, però no és segur que plogui.',
     formula: '□(p ∨ r) ∧ ¬□p',
     pieces: [
-      ['□(p ∨ r)', 'Segur que plourà o hi haurà festa'],
+      ['□(p ∨ r)', 'Segur que hi haurà pluja o festa'],
       ['∧ ¬□p', 'però no és segur que plogui']
     ],
     means: { '□': 'a totes les tardes és veritat que' },
@@ -674,9 +671,9 @@ export const BUILDER_CHALLENGES = [
   },
   {
     id: 'c3',
-    title: 'Només amb fletxes',
+    title: 'Només amb camins',
     xp: 90,
-    look: 'A la Tarda B hi arriba una fletxa i fa sol.',
+    look: 'En Krip pot anar a la Tarda B, i allà fa sol.',
     phrase: 'A la tarda pot ploure, i a més és segur.',
     formula: '◇p ∧ □p',
     pieces: [
@@ -697,13 +694,13 @@ export const BUILDER_CHALLENGES = [
       const toRain = hasArrow(model, 'w1', 'w2');
       return [{
         ask: toRain
-          ? 'Treu la fletxa que porta al sol.'
-          : 'Torna a posar la fletxa que porta a la pluja.',
+          ? 'Treu el camí que porta al sol.'
+          : 'Torna a posar el camí que porta a la pluja.',
         point: [toRain ? { from: 'w1', to: 'w3' } : { from: 'w1', to: 'w2' }],
         done: is('◇p ∧ □p')
       }];
     },
-    win: 'Ara l\'única fletxa porta a una tarda amb pluja 🌧️. La Tarda B ja no compta, perquè no hi arriba cap fletxa.'
+    win: 'Ara l\'únic camí porta a una tarda amb pluja 🌧️. La Tarda B ja no compta, perquè no hi arriba cap camí.'
   },
   {
     id: 'c_promise',
@@ -748,7 +745,7 @@ export const BUILDER_CHALLENGES = [
   },
   {
     id: 'c4',
-    title: 'Tria bé la ruta',
+    title: 'Quina ruta et tocarà?',
     xp: 120,
     look: 'Les dues rutes porten a la festa: és segur.',
     phrase: 'Potser podràs anar a la festa, però no és segur.',
@@ -761,7 +758,7 @@ export const BUILDER_CHALLENGES = [
     arrows: [['w2', 'w4'], ['w3', 'w4']],
     model: {
       worlds: [
-        { id: 'w1', name: '🏠 Ara', row: 1, text: '🤔 Quina tries?', props: { r: false } },
+        { id: 'w1', name: '🏠 Ara', row: 1, text: '🤔 Quina et tocarà?', props: { r: false } },
         { id: 'w2', name: '🚪 Ruta A', row: 2, col: 1, text: '🚲 En bici', props: { r: false } },
         { id: 'w3', name: '🚪 Ruta B', row: 2, col: 2, text: '🚌 En bus', props: { r: false } },
         { id: 'w4', name: '🏁 Final', row: 3, props: { r: true } }
@@ -777,27 +774,27 @@ export const BUILDER_CHALLENGES = [
       const none = is('¬◇◇r');
       return [{
         ask: none
-          ? 'Torna a posar una fletxa cap al Final.'
-          : 'Treu una de les dues fletxes que van al Final.',
+          ? 'Torna a posar un camí cap al Final.'
+          : 'Treu un dels dos camins que van al Final.',
         point: [{ from: 'w2', to: 'w4' }, { from: 'w3', to: 'w4' }],
         done: is('◇◇r ∧ ¬□◇r')
       }];
     },
-    win: 'Si tries bé la ruta, podràs anar a la festa 🎉. Però no és segur: amb l\'altra ruta no hi arribes.'
+    win: 'Amb una ruta podràs anar a la festa 🎉 i amb l\'altra no. Com que no saps quina et tocarà, no és segur.'
   },
   {
     id: 'c5',
     title: 'Un pas i dos passos',
     xp: 140,
     look: 'Demà passat plou, i hi arribes amb dos passos.',
-    phrase: 'A un pas, segur que plou. A dos passos, no és segur.',
+    phrase: 'Amb un pas, segur que trobes pluja. Amb dos passos, no és segur.',
     formula: '□p ∧ ¬□□p',
     pieces: [
-      ['□p', 'A un pas, segur que plou'],
-      ['∧ ¬□□p', 'i a dos passos no és segur que plogui']
+      ['□p', 'Amb un pas, segur que trobes pluja'],
+      ['∧ ¬□□p', 'i amb dos passos no és segur que en trobis']
     ],
-    means: { '□': 'a un pas, segur que' },
-    symbolsNote: 'Cada quadrat és un pas: □□ vol dir «a dos passos, segur que».',
+    means: { '□': 'amb un pas, segur que' },
+    symbolsNote: 'Cada quadrat és un pas: □□ vol dir «amb dos passos, segur que».',
     arrows: [['w1', 'w3']],
     model: {
       worlds: [
@@ -819,7 +816,7 @@ export const BUILDER_CHALLENGES = [
           done: is('¬p', 'w3')
         },
         {
-          ask: 'Treu la fletxa que va d\'Avui a Demà passat.',
+          ask: 'Treu el camí que va d\'Avui a Demà passat.',
           point: [{ from: 'w1', to: 'w3' }],
           done: !hasArrow(model, 'w1', 'w3')
         }
@@ -832,13 +829,13 @@ export const BUILDER_CHALLENGES = [
     title: 'Pluja ara, sol després',
     xp: 130,
     look: 'Ara no plou.',
-    phrase: 'Ara plou, però és segur que no plourà.',
+    phrase: 'Ara plou, però segur que no plou on porten els camins.',
     formula: 'p ∧ □¬p',
     pieces: [
       ['p', 'Ara plou'],
-      ['∧ □¬p', 'però és segur que no plourà']
+      ['∧ □¬p', 'però segur que no plou on porten els camins']
     ],
-    means: { '□': 'on porten les fletxes, segur que' },
+    means: { '□': 'on porten els camins, segur que' },
     arrows: [['w1', 'w1']],
     model: {
       worlds: [
@@ -863,13 +860,13 @@ export const BUILDER_CHALLENGES = [
           done: is('¬p', 'w2')
         },
         {
-          ask: 'Treu la fletxa ↺.',
+          ask: 'Treu el camí ↺.',
           point: [{ from: 'w1', to: 'w1' }],
           done: !hasArrow(model, 'w1', 'w1')
         }
       ];
     },
-    win: 'Molt bé! Ara plou 🌧️, però l\'única fletxa va a la Tarda, i allà no plou ☀️. Per això és segur que no plourà.'
+    win: 'Molt bé! Ara plou 🌧️, però l\'únic camí va a la Tarda, i allà no plou ☀️. Ara ja no compta, perquè no hi torna cap camí.'
   },
   {
     id: 'c_epistemic',
@@ -912,7 +909,7 @@ export const BUILDER_CHALLENGES = [
     id: 'c2',
     title: 'Un cas ben estrany',
     xp: 80,
-    look: 'La fletxa porta a una tarda de sol.',
+    look: 'El camí porta a una tarda de sol.',
     phrase: 'Segur que plourà.',
     formula: '□p',
     arrows: [['w1', 'w2']],
@@ -925,12 +922,12 @@ export const BUILDER_CHALLENGES = [
     },
     getSteps(model) {
       return [{
-        ask: 'Prova una cosa estranya: treu la fletxa.',
+        ask: 'Prova una cosa estranya: treu el camí.',
         point: [{ from: 'w1', to: 'w2' }],
         done: !hasArrow(model, 'w1', 'w2')
       }];
     },
-    win: 'Que estrany! 🤯 «Segur» només falla si una fletxa porta a una targeta on no plou. Ara no hi ha cap fletxa, i per tant no pot fallar. En lògica, això compta com a cert.'
+    win: 'Que estrany! 🤯 «Segur» només falla si un camí porta a una targeta on no plou. Ara no hi ha cap camí, i per tant no pot fallar. En lògica, això compta com a cert.'
   }
 ];
 
@@ -1006,12 +1003,12 @@ export const DETECTIVE_CHALLENGES = [
     formula: '◇r',
     means: { '◇': 'a la tarda pot passar que' },
     kripRight: true,
-    wrongVerdictHint: 'Per dir «pot passar», amb una sola tarda on arribi una fletxa i hi hagi festa ja n\'hi ha prou!',
+    wrongVerdictHint: 'Per dir «pot passar», amb una sola tarda on arribi un camí i hi hagi festa ja n\'hi ha prou!',
     proofAsk: 'Toca la targeta que demostra que pot haver-hi festa.',
     proofTargets: ['w2', 'w3'],
     proofRight: ['w3'],
-    wrongProofHint: 'A la Tarda A no hi ha festa. Mira l\'altra tarda on arriba una fletxa!',
-    win: 'Exacte! La fletxa que arriba a la Tarda B troba una festa 🎉. Per dir «pot passar», amb una targeta n\'hi ha prou!',
+    wrongProofHint: 'A la Tarda A no hi ha festa. Mira l\'altra tarda on arriba un camí!',
+    win: 'Exacte! El camí de la Tarda B porta a una festa 🎉. Per dir «pot passar», amb una targeta n\'hi ha prou!',
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
@@ -1029,12 +1026,12 @@ export const DETECTIVE_CHALLENGES = [
     formula: '□p',
     means: { '□': 'a la tarda segur que' },
     kripRight: false,
-    wrongVerdictHint: '«Segur» vol dir a TOTES les tardes on porten les fletxes. Mira-les totes dues!',
+    wrongVerdictHint: '«Segur» vol dir a TOTES les tardes on porten els camins. Mira-les totes dues!',
     proofAsk: 'Toca la targeta que li espatlla el «segur».',
     proofTargets: ['w2', 'w3'],
     proofRight: ['w3'],
     wrongProofHint: 'A la Tarda A sí que hi plou 🌧️. Toca la tarda on NO plou!',
-    win: 'Caçat! A la Tarda B hi arriba una fletxa i hi fa sol ☀️. Amb una sola targeta que falli, ja no és segur!',
+    win: 'Caçat! A la Tarda B hi arriba un camí i hi fa sol ☀️. Amb una sola targeta que falli, ja no és segur!',
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Ara', row: 1, props: { p: true } },
@@ -1052,12 +1049,12 @@ export const DETECTIVE_CHALLENGES = [
     formula: '□p',
     means: { '□': 'a la tarda segur que' },
     kripRight: true,
-    wrongVerdictHint: 'Fixa\'t molt bé en les fletxes! Hi arriba alguna fletxa, a la Tarda B?',
+    wrongVerdictHint: 'Fixa\'t molt bé en els camins! En Krip pot anar a la Tarda B?',
     proofAsk: 'Només compta una de les dues tardes. Toca-la!',
     proofTargets: ['w2', 'w3'],
     proofRight: ['w2'],
-    wrongProofHint: 'A la Tarda B no hi arriba cap fletxa, així que no compta! Toca la tarda on sí que arriba la fletxa.',
-    win: 'Brillant! Encara que a la Tarda B faci sol, no hi porta cap fletxa i no compta. L\'única fletxa va a la Tarda A, i allà plou 🌧️!',
+    wrongProofHint: 'A la Tarda B no hi arriba cap camí, així que no compta! Toca la tarda on sí que arriba el camí.',
+    win: 'Brillant! Encara que a la Tarda B faci sol, no hi porta cap camí i no compta. L\'únic camí va a la Tarda A, i allà plou 🌧️!',
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
@@ -1071,16 +1068,16 @@ export const DETECTIVE_CHALLENGES = [
     id: 'd7',
     title: 'Compte amb la volta ↺',
     xp: 115,
-    claim: 'Segur que plou a tot arreu on porten les fletxes del Matí.',
+    claim: 'Segur que plou a tot arreu on porten els camins del Matí.',
     formula: '□p',
-    means: { '□': 'a totes les targetes on porten les fletxes, segur que' },
+    means: { '□': 'a totes les targetes on porten els camins, segur que' },
     kripRight: false,
-    wrongVerdictHint: 'Mira el costat dret de la targeta 🌅 Matí: en surt una fletxa que fa la volta ↺ i torna al Matí!',
-    proofAsk: 'Toca la targeta on arriba una fletxa del Matí i on no plou.',
+    wrongVerdictHint: 'Mira el costat dret de la targeta 🌅 Matí: en surt un camí que fa la volta ↺ i torna al Matí!',
+    proofAsk: 'Toca la targeta on arriba un camí del Matí i on no plou.',
     proofTargets: ['w1', 'w2'],
     proofRight: ['w1'],
-    wrongProofHint: 'A la Tarda sí que hi plou 🌧️. Però la fletxa ↺ torna al Matí, i al Matí fa sol!',
-    win: 'Quin ull de detectiu! La fletxa ↺ fa que el mateix 🌅 Matí també compti, i al Matí no plou ☀️. Per això la frase d\'en Krip és falsa!',
+    wrongProofHint: 'A la Tarda sí que hi plou 🌧️. Però el camí ↺ torna al Matí, i al Matí fa sol!',
+    win: 'Quin ull de detectiu! El camí ↺ fa que el mateix 🌅 Matí també compti, i al Matí no plou ☀️. Per això la frase d\'en Krip és falsa!',
     model: {
       worlds: [
         { id: 'w1', name: '🌅 Matí', row: 1, props: { p: false } },
@@ -1130,7 +1127,7 @@ export const EASY_QUIZ_BANK = [
     q: 'Quan és certa la frase «No plou»?',
     options: ['Quan «Plou» és falsa.', 'Quan «Plou» és certa.', 'Sempre.'],
     correct: 0,
-    explain: 'Amb «no» dius el contrari: si «Plou» és falsa, «No plou» és certa.'
+    explain: 'Amb «no» dius el contrari: quan «Plou» és falsa, «No plou» és certa.'
   },
   {
     id: 'k03',
@@ -1177,10 +1174,10 @@ export const EASY_QUIZ_BANK = [
   },
   {
     id: 'k08',
-    q: 'Mira cap on van les fletxes d\'«Ara». Què pots dir?',
+    q: 'Mira cap on van els camins d\'«Ara». Què pots dir?',
     options: ['Segur que plourà.', 'Potser no plourà.', 'No pot ploure.'],
     correct: 0,
-    explain: 'Plou a totes les targetes on arriben les fletxes. Això vol dir «segur».',
+    explain: 'Plou a totes les targetes on arriben els camins. Això vol dir «segur».',
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
@@ -1195,7 +1192,7 @@ export const EASY_QUIZ_BANK = [
     q: 'Mira les dues tardes d\'aquest dibuix. Què pots dir?',
     options: ['No pot ploure.', 'Pot ploure.', 'Segur que plourà.'],
     correct: 0,
-    explain: 'Cap fletxa porta a una targeta amb pluja. Per això no pot ploure.',
+    explain: 'Cap camí porta a una targeta amb pluja. Per això no pot ploure.',
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Ara', row: 1, props: { p: true } },
@@ -1207,24 +1204,24 @@ export const EASY_QUIZ_BANK = [
   },
   {
     id: 'k10',
-    q: 'Surten tres fletxes. A quantes targetes hi ha d\'haver festa perquè sigui SEGUR que n\'hi haurà?',
+    q: 'Surten tres camins. A quantes targetes hi ha d\'haver festa perquè sigui SEGUR que n\'hi haurà?',
     options: ['A totes tres.', 'Amb una n\'hi ha prou.', 'A dues.'],
     correct: 0,
-    explain: '«Segur» vol dir a totes les targetes.'
+    explain: '«Segur» vol dir a totes les targetes on porta un camí.'
   },
   {
     id: 'k11',
-    q: 'Surten tres fletxes. A quantes targetes hi ha d\'haver festa perquè n\'hi PUGUI haver?',
+    q: 'Surten tres camins. A quantes targetes hi ha d\'haver festa perquè n\'hi PUGUI haver?',
     options: ['Amb una n\'hi ha prou.', 'A dues, com a mínim.', 'A totes tres.'],
     correct: 0,
-    explain: '«Pot passar» en té prou amb una targeta.'
+    explain: '«Pot passar» en té prou amb una targeta on porti un camí.'
   },
   {
     id: 'k12',
-    q: 'Mira la Tarda B (hi plou, però no hi arriba cap fletxa). Pot ploure a la tarda?',
-    options: ['No: a la Tarda B no hi arriba cap fletxa.', 'Sí: a la Tarda B hi plou i n\'hi ha prou.', 'Sí, i a més és segur que plourà.'],
+    q: 'Mira la Tarda B (hi plou, però no hi arriba cap camí). Pot ploure a la tarda?',
+    options: ['No: a la Tarda B no hi arriba cap camí.', 'Sí: a la Tarda B hi plou i n\'hi ha prou.', 'Sí, i a més és segur que plourà.'],
     correct: 0,
-    explain: 'Només compten les targetes on arriben les fletxes! L\'única fletxa va a la Tarda A, on fa sol.',
+    explain: 'Només compten les targetes on arriben els camins! L\'únic camí va a la Tarda A, on fa sol.',
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Ara', row: 1, props: { p: false } },
@@ -1239,14 +1236,14 @@ export const EASY_QUIZ_BANK = [
     q: 'Què vol dir el diamant ◇?',
     options: ['Pot passar.', 'Segur.', 'No pot passar.'],
     correct: 0,
-    explain: 'El diamant ◇ vol dir «pot passar»: n\'hi ha prou amb una targeta.'
+    explain: 'El diamant ◇ vol dir «pot passar»: n\'hi ha prou amb una targeta on porti un camí.'
   },
   {
     id: 'k14',
     q: 'Què vol dir el quadrat □?',
     options: ['Segur.', 'Pot passar.', 'No pot passar.'],
     correct: 0,
-    explain: 'El quadrat □ vol dir «segur»: ha de passar a totes les targetes.'
+    explain: 'El quadrat □ vol dir «segur»: ha de passar a totes les targetes on porta un camí.'
   },
   {
     id: 'k15',
@@ -1280,10 +1277,10 @@ export const EASY_QUIZ_BANK = [
   },
   {
     id: 'k17',
-    q: 'Mira la fletxa que fa la volta i torna al Matí ↺. Què vol dir?',
+    q: 'Mira el camí que fa la volta i torna al Matí ↺. Què vol dir?',
     options: ['Que el Matí també compta.', 'Que el Matí no compta.', 'Que a la Tarda no hi plou.'],
     correct: 0,
-    explain: 'La fletxa ↺ arriba a la mateixa targeta. Per això el Matí també compta (i com que al Matí no plou, no és segur que plogui!).',
+    explain: 'El camí ↺ arriba a la mateixa targeta. Per això el Matí també compta (i com que al Matí no plou, no és segur que plogui!).',
     model: {
       worlds: [
         { id: 'w1', name: '🌅 Matí', row: 1, props: { p: false } },
@@ -1297,12 +1294,12 @@ export const EASY_QUIZ_BANK = [
     q: 'Quina frase vol dir el mateix que «No pot ploure»?',
     options: ['Segur que no plourà.', 'Potser no plourà.', 'No és segur que plogui.'],
     correct: 0,
-    explain: 'Si no pot ploure, no plou en cap targeta: segur que no plourà.'
+    explain: 'Si no pot ploure, no plou en cap targeta on porti un camí: segur que no plourà.'
   },
   {
     id: 'k19',
     q: 'Mira les dues tardes del dibuix. Quina d\'aquestes frases és CERTA?',
-    options: ['Segur que plourà o hi haurà festa.', 'Segur que plourà a totes dues.', 'Segur que hi haurà festa a totes dues.'],
+    options: ['Segur que hi haurà pluja o festa.', 'Segur que plourà a totes dues.', 'Segur que hi haurà festa a totes dues.'],
     correct: 0,
     explain: 'A la Tarda A plou i a la Tarda B hi ha festa: a totes dues tardes es compleix «plou o hi ha festa»!',
     model: {

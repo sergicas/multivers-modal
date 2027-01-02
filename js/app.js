@@ -931,6 +931,7 @@ function updateQuizLobbyScores() {
 
 function initQuizSection() {
   quizBoard = new PracticeBoard(document.getElementById('quiz-diagram'));
+  quizBoard.still = true; // a les preguntes el dibuix només es mira
   updateQuizLobbyScores();
 
   document.getElementById('btn-start-easy-quiz').addEventListener('click', () => startQuiz(false));
