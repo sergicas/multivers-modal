@@ -130,7 +130,9 @@ function updateHUD() {
   document.getElementById('hud-rank-icon').textContent = rank.icon;
   document.getElementById('hud-rank-title').textContent = rank.title;
   document.getElementById('hud-xp').textContent = state.xp;
-  document.getElementById('btn-sound').textContent = sfx.enabled ? '🔊' : '🔇';
+  const sound = document.getElementById('btn-sound');
+  sound.textContent = sfx.enabled ? '🔊' : '🔇';
+  sound.setAttribute('aria-pressed', String(sfx.enabled));
 }
 
 // ==================== NAVEGACIÓ ENTRE PESTANYES ====================
@@ -179,6 +181,7 @@ function applyTextScale(scale) {
   const btn = document.getElementById('btn-text-size');
   if (btn) {
     btn.textContent = scale === 'normal' ? 'Aa' : scale === 'large' ? 'Aa+' : 'Aa++';
+    btn.setAttribute('aria-label', `Mida de la lletra: ${scale === 'normal' ? 'normal' : scale === 'large' ? 'gran' : 'molt gran'}. Canvia-la`);
   }
 }
 applyTextScale(currentTextScale);
@@ -1101,7 +1104,12 @@ function handleQuizAnswer(chosenIdx) {
   }
 
   updateQuizHUD();
-  document.getElementById('btn-quiz-next').classList.remove('hidden');
+  // Després de l'última pregunta ja no corre el temps: es pot llegir l'explicació amb calma
+  const last = quizState.qIdx === quizState.deck.length - 1;
+  if (last) clearInterval(quizState.timerId);
+  const next = document.getElementById('btn-quiz-next');
+  next.textContent = last ? 'Mira el resultat →' : 'Pregunta següent →';
+  next.classList.remove('hidden');
 }
 
 function finishQuiz() {

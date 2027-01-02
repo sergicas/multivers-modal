@@ -523,7 +523,7 @@ export class Practice {
     } else if (this.phase === 'check') {
       if (!yes) {
         sfx.playError();
-        this.render(day?.still ?? 'Torna a mirar el dibuix: ara sí que passa el que diu en Krip. És veritat?');
+        this.render((day ?? this.task).still ?? 'Torna a mirar el dibuix: ara sí que passa el que diu en Krip. És veritat?');
         return;
       }
       if (this.dayId && this.day < this.task.checkAt.length - 1) {

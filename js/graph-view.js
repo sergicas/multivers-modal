@@ -859,8 +859,10 @@ export class MultiverseGraph {
     window.addEventListener('pointerup', endDrag);
     window.addEventListener('pointercancel', endDrag);
 
-    this.svg.addEventListener('click', () => {
-      if (this.portalSourceId) {
+    // Tocar fora de les targetes deixa estar la fletxa a mig fer. Amb el dit, el clic de la targeta que
+    // s'acaba de triar també arriba fins aquí, i no l'ha d'anul·lar.
+    this.svg.addEventListener('click', (ev) => {
+      if (this.portalSourceId && !ev.target.closest('.world-node')) {
         this.portalSourceId = null;
         this.render();
       }

@@ -1,6 +1,6 @@
 # DOSSIER D'AUDITORIA COMPLETA — LÒGICA PER JUGAR (Lògica Modal des de Zero)
 
-- **Versió:** 02.01.2027 · 8e8b72
+- **Versió:** 02.01.2027 · 8c2beb
 - **App en viu:** https://sergicas.github.io/multivers-modal/
 - **Repositori:** https://github.com/sergicas/multivers-modal
 - **Què és:** joc educatiu en català perquè nens i joves aprenguin lògica modal des de zero. Web i app d'iPhone (la mateixa web dins d'un `WKWebView`).
@@ -52,7 +52,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <title>Lògica per a jugar — L'Aventura dels Mons Possibles</title>
-  <link rel="stylesheet" href="css/styles.css?v=8e8b72" />
+  <link rel="stylesheet" href="css/styles.css?v=8c2beb" />
 </head>
 <body>
   <!-- Fons espacial animat -->
@@ -73,7 +73,7 @@
     </button>
 
     <nav class="nav-tabs" aria-label="Seccions principals">
-      <button class="nav-btn active" data-tab="home"><span class="nav-ico" aria-hidden="true">🏠</span> <span class="nav-lbl">Inici</span></button>
+      <button class="nav-btn active" data-tab="home" aria-current="page"><span class="nav-ico" aria-hidden="true">🏠</span> <span class="nav-lbl">Inici</span></button>
       <button class="nav-btn" data-tab="adventure"><span class="nav-ico" aria-hidden="true">🗺️</span> <span class="nav-lbl">Missions</span></button>
       <button class="nav-btn" data-tab="lab"><span class="nav-ico" aria-hidden="true">🧪</span> <span class="nav-lbl">Laboratori</span></button>
       <button class="nav-btn" data-tab="arena"><span class="nav-ico" aria-hidden="true">🎮</span> <span class="nav-lbl">Reptes</span></button>
@@ -90,8 +90,8 @@
         <span id="hud-xp">0</span>
         <span class="xp-unit">XP</span>
       </div>
-      <button class="icon-btn text-size-btn" id="btn-text-size" title="Canvia la mida de la lletra">Aa</button>
-      <button class="icon-btn" id="btn-sound" title="Activa o silencia els efectes de so">🔊</button>
+      <button class="icon-btn text-size-btn" id="btn-text-size" title="Canvia la mida de la lletra" aria-label="Canvia la mida de la lletra">Aa</button>
+      <button class="icon-btn" id="btn-sound" title="Activa o silencia els efectes de so" aria-label="Efectes de so" aria-pressed="true">🔊</button>
     </div>
   </header>
 
@@ -154,7 +154,7 @@
           </div>
         </div>
       </div>
-      <p class="app-version">Versió del 02.01.2027 · 8e8b72</p>
+      <p class="app-version">Versió del 02.01.2027 · 8c2beb</p>
     </section>
 
     <!-- ==================== SECCIÓ 2: AVENTURA (MISSIONS) ==================== -->
@@ -237,18 +237,18 @@
               <button class="btn btn-scan" id="btn-lab-scan">⚡ Comprova amb el Raig!</button>
             </div>
             <div class="symbol-keypad" id="lab-keypad" aria-label="Teclat de símbols modals">
-              <button class="sym-btn sym-modal" data-insert="□" title="Segur / Necessitat (Quadrat)">□</button>
-              <button class="sym-btn sym-modal" data-insert="◇" title="Pot passar / Possibilitat (Diamant)">◇</button>
-              <button class="sym-btn" data-insert="¬" title="Negació (NO)">¬</button>
-              <button class="sym-btn" data-insert=" ∧ " title="Conjunció (I)">∧</button>
-              <button class="sym-btn" data-insert=" ∨ " title="Disjunció (O)">∨</button>
-              <button class="sym-btn" data-insert=" → " title="Promesa (Si... aleshores)">→</button>
-              <button class="sym-btn" data-insert=" ↔ " title="Equivalència">↔</button>
-              <button class="sym-btn" data-insert="(">(</button>
-              <button class="sym-btn" data-insert=")">)</button>
-              <button class="sym-btn sym-prop" data-insert="p">🌧️ p</button>
-              <button class="sym-btn sym-prop" data-insert="q">☂️ q</button>
-              <button class="sym-btn sym-prop" data-insert="r">🎉 r</button>
+              <button class="sym-btn sym-modal" data-insert="□" aria-label="Quadrat: segur" title="Segur / Necessitat (Quadrat)">□</button>
+              <button class="sym-btn sym-modal" data-insert="◇" aria-label="Diamant: pot passar" title="Pot passar / Possibilitat (Diamant)">◇</button>
+              <button class="sym-btn" data-insert="¬" aria-label="No" title="Negació (NO)">¬</button>
+              <button class="sym-btn" data-insert=" ∧ " aria-label="I" title="Conjunció (I)">∧</button>
+              <button class="sym-btn" data-insert=" ∨ " aria-label="O" title="Disjunció (O)">∨</button>
+              <button class="sym-btn" data-insert=" → " aria-label="Si… aleshores" title="Promesa (Si... aleshores)">→</button>
+              <button class="sym-btn" data-insert=" ↔ " aria-label="Equivalència" title="Equivalència">↔</button>
+              <button class="sym-btn" data-insert="(" aria-label="Obre parèntesi">(</button>
+              <button class="sym-btn" data-insert=")" aria-label="Tanca parèntesi">)</button>
+              <button class="sym-btn sym-prop" data-insert="p" aria-label="p: plou">🌧️ p</button>
+              <button class="sym-btn sym-prop" data-insert="q" aria-label="q: paraigua">☂️ q</button>
+              <button class="sym-btn sym-prop" data-insert="r" aria-label="r: festa">🎉 r</button>
             </div>
             <div id="lab-formula-error" class="formula-error hidden"></div>
             <div id="lab-catalan-translation" class="plain-catalan-strip"></div>
@@ -315,9 +315,9 @@
     <!-- ==================== SECCIÓ 4: ARENA DE REPTES ==================== -->
     <section id="tab-arena" class="tab-panel">
       <div class="arena-mode-switcher">
-        <button class="arena-tab-btn active" data-amode="builder">🏗️ Construeix</button>
-        <button class="arena-tab-btn" data-amode="detective">🕵️ Detectiu</button>
-        <button class="arena-tab-btn" data-amode="quiz">⚡ Preguntes</button>
+        <button class="arena-tab-btn active" data-amode="builder" aria-pressed="true">🏗️ Construeix</button>
+        <button class="arena-tab-btn" data-amode="detective" aria-pressed="false">🕵️ Detectiu</button>
+        <button class="arena-tab-btn" data-amode="quiz" aria-pressed="false">⚡ Preguntes</button>
       </div>
 
       <!-- Sub-mode A: Constructor de Mons -->
@@ -608,7 +608,7 @@
     </div>
   </div>
 
-  <script src="js/bundle.js?v=8e8b72"></script>
+  <script src="js/bundle.js?v=8c2beb"></script>
 </body>
 </html>
 ```
@@ -1853,7 +1853,7 @@ export class Practice {
     } else if (this.phase === 'check') {
       if (!yes) {
         sfx.playError();
-        this.render(day?.still ?? 'Torna a mirar el dibuix: ara sí que passa el que diu en Krip. És veritat?');
+        this.render((day ?? this.task).still ?? 'Torna a mirar el dibuix: ara sí que passa el que diu en Krip. És veritat?');
         return;
       }
       if (this.dayId && this.day < this.task.checkAt.length - 1) {
@@ -2371,7 +2371,7 @@ export const MISSIONS = [
       <ul class="story-list">
         <li>🌧️ Plou i ☂️ portes paraigua.<br><strong>Has complert la promesa ✓</strong></li>
         <li>🌧️ Plou i no portes paraigua.<br><strong>Has trencat la promesa ✗</strong></li>
-        <li>☀️ No plou.<br>Portis paraigua o no, <strong>no l'has trencat ✓</strong> Només parlava dels dies de pluja!</li>
+        <li>☀️ No plou.<br>Portis paraigua o no, <strong>no l'has trencada ✓</strong> Només parlava dels dies de pluja!</li>
       </ul>
       <div class="rule-box purple-box">
         <strong>Només es trenca d'una manera:</strong><br>
@@ -2408,7 +2408,7 @@ export const MISSIONS = [
         }
       ];
     },
-    win: 'Dilluns plou i portes paraigua: has complert la promesa. Dimarts no plou: tampoc no l\'has trencat. És veritat tots dos dies.'
+    win: 'Dilluns plou i portes paraigua: has complert la promesa. Dimarts no plou: tampoc no l\'has trencada. És veritat tots dos dies.'
   },
   {
     id: 'm3',
@@ -2532,13 +2532,13 @@ export const MISSIONS = [
         Vaig a totes les tardes on porta un camí. Si plou a <strong>totes</strong>, és <strong>segur</strong> que plourà.
       </div>
       <p>Si en una sola d'aquestes tardes no plou, ja no és segur.</p>
-      <p>I si plou a totes? Pot ploure i, a més, és segur!</p>
+      <p>Si surt algun camí i plou a totes les tardes on porta, pot ploure i, a més, és segur!</p>
       <p>Compara'ls:</p>
       <ul class="story-list">
         <li>💎 <code>◇</code> <strong>Pot passar:</strong> n'hi ha prou amb <strong>una</strong> targeta on porti un camí.</li>
         <li>🛡️ <code>□</code> <strong>Segur:</strong> han de ser <strong>totes</strong> les targetes on porta un camí.</li>
       </ul>
-      ${curious('I si no surt cap camí? Aleshores <code>□</code> sempre és cert, perquè no hi ha cap targeta que falli. És com la promesa del paraigua un dia que no plou!')}
+      ${curious('I si no surt cap camí? Aleshores <code>□</code> sempre és cert, perquè no hi ha cap targeta que falli. És com la promesa del paraigua un dia que no plou! En canvi, <code>◇</code> sempre és fals, perquè no hi ha cap targeta on pugui passar.')}
     `,
     look: 'A la Tarda B fa sol.',
     phrase: 'Segur que plourà. Potser portaràs paraigua, però potser no.',
@@ -2818,13 +2818,13 @@ export const BUILDER_CHALLENGES = [
       edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
     },
     cardNote: (world, is) => world.id === 'w1' ? null
-      : is('p ∨ r', world.id) ? { ok: true, text: 'Plou o festa' } : { ok: false, text: 'Ni plou ni festa' },
+      : is('p ∨ r', world.id) ? { ok: true, text: 'Plou o hi ha festa' } : { ok: false, text: 'Ni plou ni hi ha festa' },
     getSteps(model, is) {
       const rainyA = is('p', 'w2');
       const allRain = is('□p');
       // Plou a totes dues tardes: primer cal festa en una, i després treure'n la pluja
       const withParty = ['w2', 'w3'].filter(id => is('r', id));
-      const partyIn = withParty.length === 2 ? 'd\'una de les dues tardes' : withParty[0] === 'w2' ? 'de la Tarda A' : 'de la Tarda B';
+      const partyIn = withParty.length === 2 ? 'en una de les dues tardes' : withParty[0] === 'w2' ? 'a la Tarda A' : 'a la Tarda B';
       const second = !is('p ∨ r', 'w3')
         ? {
           ask: rainyA ? 'Tarda B: fes festa.' : 'Tarda B: tria pluja o festa.',
@@ -3108,6 +3108,7 @@ export const BUILDER_CHALLENGES = [
         done: !hasArrow(model, 'w1', 'w2')
       }];
     },
+    still: 'És estrany, oi? «Segur» només falla si un camí porta a una targeta on no plou. Ara no hi ha cap camí: res no pot fallar. És veritat?',
     win: 'Que estrany! 🤯 «Segur» només falla si un camí porta a una targeta on no plou. Ara no hi ha cap camí, i per tant no pot fallar. En lògica, això compta com a cert.'
   }
 ];
@@ -3334,7 +3335,7 @@ export const EASY_QUIZ_BANK = [
   {
     id: 'k06',
     q: 'Has promès: «Si plou, porto paraigua». Avui no plou i no portes paraigua. Has trencat la promesa?',
-    options: ['No: la promesa no parlava d\'avui.', 'Sí: avui no portes el paraigua.', 'Només l\'hauràs trencat si demà plou.'],
+    options: ['No: la promesa no parlava d\'avui.', 'Sí: avui no portes el paraigua.', 'Només l\'hauràs trencada si demà plou.'],
     correct: 0,
     explain: 'La promesa només parlava dels dies de pluja. Avui no plou!'
   },
@@ -3371,9 +3372,9 @@ export const EASY_QUIZ_BANK = [
   {
     id: 'k09',
     q: 'Mira les dues tardes d\'aquest dibuix. Què pots dir?',
-    options: ['No pot ploure.', 'Pot ploure.', 'Segur que plourà.'],
+    options: ['A la tarda no pot ploure.', 'A la tarda pot ploure.', 'A la tarda segur que plourà.'],
     correct: 0,
-    explain: 'Cap camí porta a una targeta amb pluja. Per això no pot ploure.',
+    explain: 'Cap camí porta a una targeta amb pluja. Per això, a la tarda no pot ploure.',
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Ara', row: 1, props: { p: true } },
@@ -3641,7 +3642,7 @@ export const QUIZ_BANK = [
       'Tots dos són FALSOS.'
     ],
     correct: 0,
-    explain: 'Cap escenari desmenteix □p (veritat vàcua), però tampoc n\'hi ha cap que faci cert ◇p.'
+    explain: 'Cap escenari desmenteix □p (veritat vàcua), però tampoc no n\'hi ha cap que faci cert ◇p.'
   },
   {
     id: 'q13',
@@ -4794,8 +4795,10 @@ export class MultiverseGraph {
     window.addEventListener('pointerup', endDrag);
     window.addEventListener('pointercancel', endDrag);
 
-    this.svg.addEventListener('click', () => {
-      if (this.portalSourceId) {
+    // Tocar fora de les targetes deixa estar la fletxa a mig fer. Amb el dit, el clic de la targeta que
+    // s'acaba de triar també arriba fins aquí, i no l'ha d'anul·lar.
+    this.svg.addEventListener('click', (ev) => {
+      if (this.portalSourceId && !ev.target.closest('.world-node')) {
         this.portalSourceId = null;
         this.render();
       }
@@ -4939,7 +4942,9 @@ function updateHUD() {
   document.getElementById('hud-rank-icon').textContent = rank.icon;
   document.getElementById('hud-rank-title').textContent = rank.title;
   document.getElementById('hud-xp').textContent = state.xp;
-  document.getElementById('btn-sound').textContent = sfx.enabled ? '🔊' : '🔇';
+  const sound = document.getElementById('btn-sound');
+  sound.textContent = sfx.enabled ? '🔊' : '🔇';
+  sound.setAttribute('aria-pressed', String(sfx.enabled));
 }
 
 // ==================== NAVEGACIÓ ENTRE PESTANYES ====================
@@ -4988,6 +4993,7 @@ function applyTextScale(scale) {
   const btn = document.getElementById('btn-text-size');
   if (btn) {
     btn.textContent = scale === 'normal' ? 'Aa' : scale === 'large' ? 'Aa+' : 'Aa++';
+    btn.setAttribute('aria-label', `Mida de la lletra: ${scale === 'normal' ? 'normal' : scale === 'large' ? 'gran' : 'molt gran'}. Canvia-la`);
   }
 }
 applyTextScale(currentTextScale);
@@ -5910,7 +5916,12 @@ function handleQuizAnswer(chosenIdx) {
   }
 
   updateQuizHUD();
-  document.getElementById('btn-quiz-next').classList.remove('hidden');
+  // Després de l'última pregunta ja no corre el temps: es pot llegir l'explicació amb calma
+  const last = quizState.qIdx === quizState.deck.length - 1;
+  if (last) clearInterval(quizState.timerId);
+  const next = document.getElementById('btn-quiz-next');
+  next.textContent = last ? 'Mira el resultat →' : 'Pregunta següent →';
+  next.classList.remove('hidden');
 }
 
 function finishQuiz() {

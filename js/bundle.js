@@ -1759,8 +1759,10 @@ class MultiverseGraph {
     window.addEventListener('pointerup', endDrag);
     window.addEventListener('pointercancel', endDrag);
 
-    this.svg.addEventListener('click', () => {
-      if (this.portalSourceId) {
+    // Tocar fora de les targetes deixa estar la fletxa a mig fer. Amb el dit, el clic de la targeta que
+    // s'acaba de triar també arriba fins aquí, i no l'ha d'anul·lar.
+    this.svg.addEventListener('click', (ev) => {
+      if (this.portalSourceId && !ev.target.closest('.world-node')) {
         this.portalSourceId = null;
         this.render();
       }
@@ -2293,7 +2295,7 @@ class Practice {
     } else if (this.phase === 'check') {
       if (!yes) {
         sfx.playError();
-        this.render(day?.still ?? 'Torna a mirar el dibuix: ara sí que passa el que diu en Krip. És veritat?');
+        this.render((day ?? this.task).still ?? 'Torna a mirar el dibuix: ara sí que passa el que diu en Krip. És veritat?');
         return;
       }
       if (this.dayId && this.day < this.task.checkAt.length - 1) {
@@ -2809,7 +2811,7 @@ const MISSIONS = [
       <ul class="story-list">
         <li>🌧️ Plou i ☂️ portes paraigua.<br><strong>Has complert la promesa ✓</strong></li>
         <li>🌧️ Plou i no portes paraigua.<br><strong>Has trencat la promesa ✗</strong></li>
-        <li>☀️ No plou.<br>Portis paraigua o no, <strong>no l'has trencat ✓</strong> Només parlava dels dies de pluja!</li>
+        <li>☀️ No plou.<br>Portis paraigua o no, <strong>no l'has trencada ✓</strong> Només parlava dels dies de pluja!</li>
       </ul>
       <div class="rule-box purple-box">
         <strong>Només es trenca d'una manera:</strong><br>
@@ -2846,7 +2848,7 @@ const MISSIONS = [
         }
       ];
     },
-    win: 'Dilluns plou i portes paraigua: has complert la promesa. Dimarts no plou: tampoc no l\'has trencat. És veritat tots dos dies.'
+    win: 'Dilluns plou i portes paraigua: has complert la promesa. Dimarts no plou: tampoc no l\'has trencada. És veritat tots dos dies.'
   },
   {
     id: 'm3',
@@ -2970,13 +2972,13 @@ const MISSIONS = [
         Vaig a totes les tardes on porta un camí. Si plou a <strong>totes</strong>, és <strong>segur</strong> que plourà.
       </div>
       <p>Si en una sola d'aquestes tardes no plou, ja no és segur.</p>
-      <p>I si plou a totes? Pot ploure i, a més, és segur!</p>
+      <p>Si surt algun camí i plou a totes les tardes on porta, pot ploure i, a més, és segur!</p>
       <p>Compara'ls:</p>
       <ul class="story-list">
         <li>💎 <code>◇</code> <strong>Pot passar:</strong> n'hi ha prou amb <strong>una</strong> targeta on porti un camí.</li>
         <li>🛡️ <code>□</code> <strong>Segur:</strong> han de ser <strong>totes</strong> les targetes on porta un camí.</li>
       </ul>
-      ${curious('I si no surt cap camí? Aleshores <code>□</code> sempre és cert, perquè no hi ha cap targeta que falli. És com la promesa del paraigua un dia que no plou!')}
+      ${curious('I si no surt cap camí? Aleshores <code>□</code> sempre és cert, perquè no hi ha cap targeta que falli. És com la promesa del paraigua un dia que no plou! En canvi, <code>◇</code> sempre és fals, perquè no hi ha cap targeta on pugui passar.')}
     `,
     look: 'A la Tarda B fa sol.',
     phrase: 'Segur que plourà. Potser portaràs paraigua, però potser no.',
@@ -3256,13 +3258,13 @@ const BUILDER_CHALLENGES = [
       edges: [{ from: 'w1', to: 'w2' }, { from: 'w1', to: 'w3' }]
     },
     cardNote: (world, is) => world.id === 'w1' ? null
-      : is('p ∨ r', world.id) ? { ok: true, text: 'Plou o festa' } : { ok: false, text: 'Ni plou ni festa' },
+      : is('p ∨ r', world.id) ? { ok: true, text: 'Plou o hi ha festa' } : { ok: false, text: 'Ni plou ni hi ha festa' },
     getSteps(model, is) {
       const rainyA = is('p', 'w2');
       const allRain = is('□p');
       // Plou a totes dues tardes: primer cal festa en una, i després treure'n la pluja
       const withParty = ['w2', 'w3'].filter(id => is('r', id));
-      const partyIn = withParty.length === 2 ? 'd\'una de les dues tardes' : withParty[0] === 'w2' ? 'de la Tarda A' : 'de la Tarda B';
+      const partyIn = withParty.length === 2 ? 'en una de les dues tardes' : withParty[0] === 'w2' ? 'a la Tarda A' : 'a la Tarda B';
       const second = !is('p ∨ r', 'w3')
         ? {
           ask: rainyA ? 'Tarda B: fes festa.' : 'Tarda B: tria pluja o festa.',
@@ -3546,6 +3548,7 @@ const BUILDER_CHALLENGES = [
         done: !hasArrow(model, 'w1', 'w2')
       }];
     },
+    still: 'És estrany, oi? «Segur» només falla si un camí porta a una targeta on no plou. Ara no hi ha cap camí: res no pot fallar. És veritat?',
     win: 'Que estrany! 🤯 «Segur» només falla si un camí porta a una targeta on no plou. Ara no hi ha cap camí, i per tant no pot fallar. En lògica, això compta com a cert.'
   }
 ];
@@ -3772,7 +3775,7 @@ const EASY_QUIZ_BANK = [
   {
     id: 'k06',
     q: 'Has promès: «Si plou, porto paraigua». Avui no plou i no portes paraigua. Has trencat la promesa?',
-    options: ['No: la promesa no parlava d\'avui.', 'Sí: avui no portes el paraigua.', 'Només l\'hauràs trencat si demà plou.'],
+    options: ['No: la promesa no parlava d\'avui.', 'Sí: avui no portes el paraigua.', 'Només l\'hauràs trencada si demà plou.'],
     correct: 0,
     explain: 'La promesa només parlava dels dies de pluja. Avui no plou!'
   },
@@ -3809,9 +3812,9 @@ const EASY_QUIZ_BANK = [
   {
     id: 'k09',
     q: 'Mira les dues tardes d\'aquest dibuix. Què pots dir?',
-    options: ['No pot ploure.', 'Pot ploure.', 'Segur que plourà.'],
+    options: ['A la tarda no pot ploure.', 'A la tarda pot ploure.', 'A la tarda segur que plourà.'],
     correct: 0,
-    explain: 'Cap camí porta a una targeta amb pluja. Per això no pot ploure.',
+    explain: 'Cap camí porta a una targeta amb pluja. Per això, a la tarda no pot ploure.',
     model: {
       worlds: [
         { id: 'w1', name: '🏠 Ara', row: 1, props: { p: true } },
@@ -4079,7 +4082,7 @@ const QUIZ_BANK = [
       'Tots dos són FALSOS.'
     ],
     correct: 0,
-    explain: 'Cap escenari desmenteix □p (veritat vàcua), però tampoc n\'hi ha cap que faci cert ◇p.'
+    explain: 'Cap escenari desmenteix □p (veritat vàcua), però tampoc no n\'hi ha cap que faci cert ◇p.'
   },
   {
     id: 'q13',
@@ -4475,7 +4478,9 @@ function updateHUD() {
   document.getElementById('hud-rank-icon').textContent = rank.icon;
   document.getElementById('hud-rank-title').textContent = rank.title;
   document.getElementById('hud-xp').textContent = state.xp;
-  document.getElementById('btn-sound').textContent = sfx.enabled ? '🔊' : '🔇';
+  const sound = document.getElementById('btn-sound');
+  sound.textContent = sfx.enabled ? '🔊' : '🔇';
+  sound.setAttribute('aria-pressed', String(sfx.enabled));
 }
 
 // ==================== NAVEGACIÓ ENTRE PESTANYES ====================
@@ -4524,6 +4529,7 @@ function applyTextScale(scale) {
   const btn = document.getElementById('btn-text-size');
   if (btn) {
     btn.textContent = scale === 'normal' ? 'Aa' : scale === 'large' ? 'Aa+' : 'Aa++';
+    btn.setAttribute('aria-label', `Mida de la lletra: ${scale === 'normal' ? 'normal' : scale === 'large' ? 'gran' : 'molt gran'}. Canvia-la`);
   }
 }
 applyTextScale(currentTextScale);
@@ -5446,7 +5452,12 @@ function handleQuizAnswer(chosenIdx) {
   }
 
   updateQuizHUD();
-  document.getElementById('btn-quiz-next').classList.remove('hidden');
+  // Després de l'última pregunta ja no corre el temps: es pot llegir l'explicació amb calma
+  const last = quizState.qIdx === quizState.deck.length - 1;
+  if (last) clearInterval(quizState.timerId);
+  const next = document.getElementById('btn-quiz-next');
+  next.textContent = last ? 'Mira el resultat →' : 'Pregunta següent →';
+  next.classList.remove('hidden');
 }
 
 function finishQuiz() {
